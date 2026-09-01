@@ -1,16 +1,31 @@
+version: '3.8'
+
 services:
-  postgres:
+  postgres-db:
     image: postgres:16-alpine
     container_name: asthor-postgres
     restart: unless-stopped
     environment:
+      POSTGRES_DB: asthor_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: admin
-      POSTGRES_DB: asthor_db
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - asthor-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d asthor_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  asthor-network:
+    driver: bridge
 
 volumes:
   postgres_data:
+
