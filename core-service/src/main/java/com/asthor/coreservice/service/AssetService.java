@@ -2,6 +2,7 @@ package com.asthor.coreservice.service;
 
 import com.asthor.coreservice.domain.entity.Asset;
 import com.asthor.coreservice.dto.AssetDTO;
+import com.asthor.coreservice.exception.AssetNotFoundException;
 import com.asthor.coreservice.repository.AssetRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -40,7 +41,7 @@ public class AssetService {
     public AssetDTO getAssetById(Long id) {
         return assetRepository.findById(id)
                 .map(this::mapToDTO)
-                .orElse(null);
+                .orElseThrow(() -> new AssetNotFoundException(id));
     }
 
     public AssetDTO mapToDTO(Asset asset) {

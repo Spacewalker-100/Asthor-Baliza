@@ -35,10 +35,6 @@ public class AssetController {
 
     @GetMapping("/{id}")
     public ResponseEntity<AssetDTO> getAssetById(@PathVariable Long id) {
-        AssetDTO asset = assetService.getAssetById(id);
-        if (asset == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(asset);
+        return ResponseEntity.ok(assetService.getAssetById(id));
     }
 }
