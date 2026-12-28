@@ -1,11 +1,11 @@
-# Asthor Ops-Hub - IT Infrastructure & Incident Management Platform
+# Asthor Baliza - IT Infrastructure & Incident Management Platform
 
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square&logo=openjdk)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-green?style=flat-square&logo=springboot)
 ![Docker](https://img.shields.io/badge/Docker-Containerized-blue?style=flat-square&logo=docker)
 ![Architecture](https://img.shields.io/badge/Architecture-Microservices-purple?style=flat-square)
 
-**Asthor Ops-Hub** is a microservices-based platform, in active development, for IT infrastructure asset tracking, incident management and automated operational alerting.
+**Asthor Baliza** is a microservices-based platform, in active development, for IT infrastructure asset tracking, incident management and automated operational alerting.
 
 Today it offers an asset API behind an API gateway. See [Planned](#-planned) for what does not exist yet.
 

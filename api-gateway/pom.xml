@@ -12,7 +12,7 @@
 	<artifactId>api-gateway</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>api-gateway</name>
-	<description>API Gateway for Asthor Ops-Hub</description>
+	<description>API Gateway for Asthor Baliza</description>
 
 	<properties>
 		<java.version>21</java.version>

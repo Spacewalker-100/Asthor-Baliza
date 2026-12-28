@@ -1,4 +1,4 @@
-# Asthor Ops-Hub
+# Asthor Baliza
 
 Gestión de activos TI, incidentes, SLA y alertas. Proyecto personal. Specs: `specs/`.
 

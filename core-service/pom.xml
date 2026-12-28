@@ -12,7 +12,7 @@
 	<artifactId>core-service</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>core-service</name>
-	<description>Core Incident and Asset Service for Asthor Ops-Hub</description>
+	<description>Core Incident and Asset Service for Asthor Baliza</description>
 
 	<properties>
 		<java.version>21</java.version>
