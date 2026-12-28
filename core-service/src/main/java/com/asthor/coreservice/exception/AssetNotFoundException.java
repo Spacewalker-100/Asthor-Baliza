@@ -1,8 +1,10 @@
 package com.asthor.coreservice.exception;
 
-public class AssetNotFoundException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+public class AssetNotFoundException extends ApiException {
 
     public AssetNotFoundException(Long id) {
-        super("Asset " + id + " not found");
+        super(HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", "Asset " + id + " not found");
     }
 }

@@ -3,18 +3,22 @@ package com.asthor.coreservice.exception;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -35,13 +39,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     record FieldViolation(String field, String message) {
     }
 
-    @ExceptionHandler(AssetNotFoundException.class)
-    ResponseEntity<Object> handleAssetNotFound(AssetNotFoundException ex, WebRequest request) {
-        return respond(ex, HttpStatus.NOT_FOUND, "ASSET_NOT_FOUND", ex.getMessage(), request);
-    }
-
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ResponseEntity<Object> handleConcurrentModification(OptimisticLockingFailureException ex, WebRequest request) {
+    // Optimistic: stale version. Pessimistic: lock_timeout or deadlock while waiting for another request.
+    @ExceptionHandler({OptimisticLockingFailureException.class, PessimisticLockingFailureException.class})
+    ResponseEntity<Object> handleConcurrentModification(ConcurrencyFailureException ex, WebRequest request) {
         return respond(ex, HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION",
                 "The resource was modified by another request", request);
     }
@@ -56,6 +56,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         List<FieldViolation> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(error -> new FieldViolation(error.getField(), error.getDefaultMessage()))
+                .toList();
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, "Validation failed");
+        body.setProperty("errors", errors);
+        return handleExceptionInternal(ex, body, headers, status, request);
+    }
+
+    // Constraints on request parameters (page, size) end up here instead of MethodArgumentNotValidException.
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(HandlerMethodValidationException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError()) {
+            return handleExceptionInternal(ex, null, headers, status, request);
+        }
+        List<FieldViolation> errors = ex.getParameterValidationResults().stream()
+                .flatMap(result -> result.getResolvableErrors().stream()
+                        .map(error -> new FieldViolation(
+                                error instanceof FieldError fieldError
+                                        ? fieldError.getField()
+                                        : result.getMethodParameter().getParameterName(),
+                                error.getDefaultMessage())))
                 .toList();
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status, "Validation failed");
         body.setProperty("errors", errors);
