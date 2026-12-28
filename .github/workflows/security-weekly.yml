@@ -1,0 +1,44 @@
+name: Weekly security scan
+
+# Catches vulnerabilities published after the last push. Kept apart from ci.yml:
+# GitHub disables scheduled workflows in inactive public repositories, and that
+# must not turn off CI.
+on:
+  schedule:
+    # Mondays, off the hour to avoid GitHub's load peaks.
+    - cron: '23 8 * * 1'
+      timezone: America/Santiago
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-weekly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: image
+    uses: ./.github/workflows/image-scan.yml
+
+  # What users install may be older than what is in the repository.
+  released:
+    name: released images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: bash .github/scripts/install-trivy.sh "$RUNNER_TEMP"
+
+      - name: Scan the images of the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/scan-release.sh "$RUNNER_TEMP/trivy"

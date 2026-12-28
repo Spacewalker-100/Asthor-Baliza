@@ -1,0 +1,111 @@
+# Installation of a published Asthor Baliza release. Managed by install.sh, which writes .env next to it.
+# Development uses the docker-compose.yml at the repository root instead.
+name: ${ASTHOR_PROJECT:-asthor-baliza}
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-java-healthcheck: &java-healthcheck
+  interval: 5s
+  timeout: 5s
+  retries: 6
+  start_period: 120s
+
+services:
+  db:
+    <<: *hardening
+    # Minor version and multi-architecture digest; Dependabot proposes the updates.
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+    environment:
+      POSTGRES_DB: asthor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh to generate .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - data
+    # Only what the entrypoint needs to own the data folder and drop to the postgres user.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    mem_limit: 512m
+    healthcheck:
+      # Over TCP: the temporary server used during initialisation only listens on the Unix socket.
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1 -U postgres -d asthor"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  core-service:
+    <<: *hardening
+    image: ghcr.io/spacewalker-100/asthor-baliza-core-service:${ASTHOR_VERSION:?run install.sh to generate .env}
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      DB_URL: jdbc:postgresql://db:5432/asthor
+      DB_USERNAME: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh to generate .env}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - data
+      - app
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    mem_limit: 768m
+    healthcheck:
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8081/actuator/health"]
+
+  api-gateway:
+    <<: *hardening
+    image: ghcr.io/spacewalker-100/asthor-baliza-api-gateway:${ASTHOR_VERSION:?run install.sh to generate .env}
+    environment:
+      CORE_SERVICE_URL: http://core-service:8081
+      SERVER_ADDRESS: 0.0.0.0
+      # The loopback names are always accepted: the healthcheck needs them.
+      ALLOWED_HOSTS: 127.0.0.1,localhost${ALLOWED_HOSTS:+,${ALLOWED_HOSTS}}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=50
+    # Loopback only: there is no login yet.
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    depends_on:
+      core-service:
+        condition: service_started
+    networks:
+      - app
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    mem_limit: 512m
+    healthcheck:
+      <<: *java-healthcheck
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/actuator/health"]
+
+volumes:
+  db-data:
+
+networks:
+  app:
+  # The database is reachable only from core-service and has no route outside.
+  data:
+    internal: true

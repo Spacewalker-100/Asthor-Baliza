@@ -1,0 +1,87 @@
+name: Image scan
+
+# Shared by ci.yml and security-weekly.yml: build both images and scan them, and
+# report on the third-party images of deploy/compose.yml.
+on:
+  workflow_call:
+    inputs:
+      upload-images:
+        description: Keep the scanned images as artifacts, to publish exactly those
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: scan (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [api-gateway, core-service]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          docker build --pull -t "asthor/${MODULE}:ci" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            "./${MODULE}"
+
+      - name: Install Trivy
+        run: bash .github/scripts/install-trivy.sh "$RUNNER_TEMP"
+
+      - name: Scan image (fixable CRITICAL and HIGH)
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          "$RUNNER_TEMP/trivy" image --scanners vuln --severity CRITICAL,HIGH \
+            --ignore-unfixed --exit-code 1 --no-progress --timeout 10m "asthor/${MODULE}:ci"
+
+      # Only reached if the scan passed.
+      - name: Save the scanned image
+        if: inputs.upload-images
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          set -o pipefail
+          mkdir "$RUNNER_TEMP/image"
+          docker image inspect --format '{{json .RootFS.Layers}}' "asthor/${MODULE}:ci" \
+            > "$RUNNER_TEMP/image/${MODULE}.layers"
+          docker save "asthor/${MODULE}:ci" | gzip > "$RUNNER_TEMP/image/${MODULE}.tar.gz"
+
+      - name: Upload the scanned image
+        if: inputs.upload-images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.module }}
+          path: ${{ runner.temp }}/image/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+          overwrite: true
+
+  # We cannot fix the official PostgreSQL image, so its findings are reported
+  # (summary and warning) and do not block. A scan that cannot run still fails.
+  third-party:
+    name: scan (third-party)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: bash .github/scripts/install-trivy.sh "$RUNNER_TEMP"
+
+      - name: Report on third-party images (fixable CRITICAL and HIGH)
+        run: bash .github/scripts/scan-third-party.sh "$RUNNER_TEMP/trivy" deploy/compose.yml

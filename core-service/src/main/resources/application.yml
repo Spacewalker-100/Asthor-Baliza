@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: core-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:54322/postgres}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      # A request blocked by a lock fails with 409 instead of holding its connection.
+      connection-init-sql: SET lock_timeout = '5s'
+  flyway:
+    default-schema: asthor
+    # Own, unpooled connection: migrations do not inherit the lock_timeout of the pool.
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+  jackson:
+    deserialization:
+      # Otherwise 2.9 is accepted as the id 2.
+      accept-float-as-int: false
+    datatype:
+      enum:
+        # Otherwise a number is accepted as the position of the enum constant.
+        fail-on-numbers-for-enums: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: ${SHOW_SQL:false}
+    properties:
+      hibernate:
+        default_schema: asthor
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+server:
+  port: 8081
+  # Loopback only; containers set 0.0.0.0 and do not publish the port.
+  address: ${SERVER_ADDRESS:127.0.0.1}

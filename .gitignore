@@ -1,0 +1,13 @@
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+target/
+
+# IDEs / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

@@ -1,0 +1,44 @@
+server:
+  port: 8080
+  # Loopback only; containers set 0.0.0.0 and publish the port on 127.0.0.1.
+  address: ${SERVER_ADDRESS:127.0.0.1}
+
+asthor:
+  security:
+    # Comma separated browser origins allowed to write; none until there is a frontend.
+    allowed-origins: ${ALLOWED_ORIGINS:}
+    # Accepted Host names, with any port. Add the server name if the gateway is published elsewhere.
+    allowed-hosts: ${ALLOWED_HOSTS:127.0.0.1,localhost}
+    max-request-size: 64KB
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # No CORS on purpose: browsers cannot read responses from other sites. That does not stop them
+          # from sending writes, which RequestOriginWebFilter rejects.
+          httpclient:
+            connect-timeout: 2000
+            # Longer than the lock_timeout of core-service, so its 409 arrives first.
+            response-timeout: 10s
+          routes:
+            - id: core-assets-route
+              uri: ${CORE_SERVICE_URL:http://127.0.0.1:8081}
+              predicates:
+                - Path=/api/v1/assets/**
+            - id: core-incidents-route
+              uri: ${CORE_SERVICE_URL:http://127.0.0.1:8081}
+              predicates:
+                - Path=/api/v1/incidents/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,47 @@
+services:
+  core-service:
+    build: ./core-service
+    container_name: asthor-core-service
+    restart: unless-stopped
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      # Defaults target the local Supabase started by scripts/dev-up.sh.
+      DB_URL: ${DB_URL:-jdbc:postgresql://supabase_db_asthor:5432/postgres}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+    networks:
+      - asthor-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: asthor-api-gateway
+    restart: unless-stopped
+    environment:
+      CORE_SERVICE_URL: http://core-service:8081
+      SERVER_ADDRESS: 0.0.0.0
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1,localhost}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    ports:
+      - "${GATEWAY_BIND:-127.0.0.1}:8080:8080"
+    depends_on:
+      core-service:
+        condition: service_healthy
+    networks:
+      - asthor-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
+
+networks:
+  asthor-network:
+    name: asthor-local
+    external: true
