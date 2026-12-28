@@ -1,0 +1,46 @@
+name: Image scan
+
+# Shared by ci.yml and security-weekly.yml: build both images and scan them.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: scan (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [api-gateway, core-service]
+    env:
+      # Not tracked by Dependabot: update version and checksum together.
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        env:
+          MODULE: ${{ matrix.module }}
+        run: docker build --pull -t "asthor/${MODULE}:ci" "./${MODULE}"
+
+      - name: Install Trivy
+        run: |
+          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archive}"
+          echo "${TRIVY_SHA256}  ${archive}" | sha256sum -c -
+          tar xzf "$archive" trivy
+
+      - name: Scan image (fixable CRITICAL and HIGH)
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          "$RUNNER_TEMP/trivy" image --scanners vuln --severity CRITICAL,HIGH \
+            --ignore-unfixed --exit-code 1 --no-progress --timeout 10m "asthor/${MODULE}:ci"

@@ -1,0 +1,23 @@
+name: Weekly security scan
+
+# Catches vulnerabilities published after the last push. Kept apart from ci.yml:
+# GitHub disables scheduled workflows in inactive public repositories, and that
+# must not turn off CI.
+on:
+  schedule:
+    # Mondays, off the hour to avoid GitHub's load peaks.
+    - cron: '23 8 * * 1'
+      timezone: America/Santiago
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-weekly-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: image
+    uses: ./.github/workflows/image-scan.yml
