@@ -105,6 +105,7 @@ Formato RFC 9457 mediante `ProblemDetail` de Spring, con `code` como propiedad a
 | 405 / 415 | `METHOD_NOT_ALLOWED` / `UNSUPPORTED_MEDIA_TYPE` |
 | 409 | `ASSET_DECOMMISSIONED`, `ASSET_HAS_ACTIVE_INCIDENTS` (D2), `INVALID_STATUS_TRANSITION`, `INCIDENT_NOT_ASSIGNABLE`, `CONCURRENT_MODIFICATION` |
 | 500 | `INTERNAL_ERROR` |
+| Otros 4xx | Nombre del estado HTTP, por ejemplo `NOT_ACCEPTABLE` (406) |
 
 Los errores que genera el propio gateway, por ejemplo con el core caído, se unifican en la fase 3.
 

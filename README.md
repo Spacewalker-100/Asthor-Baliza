@@ -36,7 +36,7 @@ Today it offers an asset API behind an API gateway. See [Planned](#-planned) for
 - **Backend:** Java 21, Spring Boot 4.2, Spring Cloud Gateway 5, Spring Data JPA, Flyway, Lombok.
 - **Database:** Supabase (PostgreSQL 17).
 - **DevOps:** Docker, Docker Compose, multi-stage builds, GitHub Actions.
-- **Testing:** JUnit 5. Core service tests use an in-memory H2 database.
+- **Testing:** JUnit 5. Core service integration tests use Testcontainers with PostgreSQL 17.
 
 ## 🚀 Getting Started
 
@@ -142,6 +142,8 @@ cd core-service
 sh ./mvnw -B test
 ```
 
+`test` does not need Docker. In `core-service`, `sh ./mvnw -B verify` also runs the integration tests (`*IT`) against PostgreSQL. It requires Docker and fails without it. CI runs `verify` for both services.
+
 ## ⚙️ Continuous Integration
 
 [GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly.
@@ -162,5 +164,4 @@ None of the following is available yet:
 - Incident API
 - SLA monitoring
 - Alerts
-- Testcontainers-based tests
 - Frontend

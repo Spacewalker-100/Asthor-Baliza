@@ -1,6 +1,6 @@
 # Spec 001: Asthor Ops-Hub
 
-Fecha: 27-12-2026 · Estado: borrador, pendiente de aprobación · Ver también `plan.md` y `tasks.md`
+Fecha: 27-12-2026 · Estado: aprobada para la fase 2 el 28-12-2026 · Ver también `plan.md` y `tasks.md`
 
 ## Problema
 Los activos TI y sus incidentes necesitan un registro único, con responsable, estado, plazo de atención (SLA) y aviso cuando algo se vence. Hoy solo se pueden crear y consultar activos; los incidentes tienen tabla y entidad, pero no API.

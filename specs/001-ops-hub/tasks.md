@@ -5,7 +5,7 @@
 - Cada fase cierra con su aprobación.
 - D1 a D4 están en `spec.md`.
 
-## Fase 0: base (en curso)
+## Fase 0: base (cerrada el 28-12-2026)
 - [x] T01 — Variables de entorno, `.env.example` y `.gitignore` · Agente: devops · Depende de: — · HU: —
 - [x] T02 — Esquema `asthor` con Flyway (`V1`) y `ddl-auto: validate` · Agente: backend-db · Depende de: T01 · HU: —
 - [x] T03 — Supabase local, Compose y scripts `dev-up` / `dev-down` · Agente: devops · Depende de: T01 · HU: —
@@ -16,7 +16,7 @@
 ## Fase 1: integración continua (en curso)
 Hecho fuera de las tareas: migración a Spring Boot 4.2.1 y Spring Cloud 2026.0.1 (commit `f6160e0`).
 
-- [ ] T07 — GitHub Actions: pruebas de ambos servicios en paralelo, con caché de Maven · Agente: devops · Depende de: T02 · HU: —
+- [x] T07 — GitHub Actions: pruebas de ambos servicios en paralelo, con caché de Maven · Agente: devops · Depende de: T02 · HU: —
 - [ ] T08 — Dependabot, búsqueda de secretos y Trivy · Agente: devops · Depende de: T07 · HU: —
 - [ ] T09 — Confirmar CI en verde tras el push del usuario y revisar permisos del workflow · Agente: revisor-seguridad · Depende de: T07, T08 · HU: —
 
@@ -28,7 +28,7 @@ Hecho fuera de las tareas: migración a Spring Boot 4.2.1 y Spring Cloud 2026.0.
 - [ ] T11 — CI (ya ejecuta `verify`): comprobar que corren los `*IT` de `core-service` y subir también los reportes de Failsafe si fallan · Agente: devops · Depende de: T07, T10 · HU: —
 - [x] T12 — Quitar CORS `*` del gateway y ajustar las pruebas que hoy lo exigen (RNF-02) · Agente: backend-db · Depende de: — · HU: —
 - [ ] T13 — Migración `V2`, índices y entidades con `Instant` y `version` · Agente: backend-db · Depende de: T10 · HU: HU-02, HU-05, HU-06, HU-07
-- [ ] T14 — Errores `ProblemDetail` con `code`, con pruebas web · Agente: backend-db · Depende de: — · HU: HU-08
+- [x] T14 — Errores `ProblemDetail` con `code`, con pruebas web · Agente: backend-db · Depende de: — · HU: HU-08
 
 ### Funciones (cada una incluye sus pruebas unitarias y web)
 - [ ] T15 — Activos: listado paginado, validaciones y edición · Agente: backend-db · Depende de: T13, T14 · HU: HU-01, HU-02

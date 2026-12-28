@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Core service errors are now `application/problem+json` responses with a stable `code`. A missing asset returns `ASSET_NOT_FOUND` instead of an empty 404.
+- Core service integration tests run against PostgreSQL 17 with Testcontainers instead of H2. CI fails if they do not run.
 - Upgraded to Spring Boot 4.2.1 and Spring Cloud 2026.0.1.
 
 ### Security
