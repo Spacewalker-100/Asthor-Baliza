@@ -1,5 +1,7 @@
 # Asthor Baliza - IT Infrastructure & Incident Management Platform
 
+[Leer en español](README.es.md)
+
 ![Java](https://img.shields.io/badge/Java-21-orange?style=flat-square&logo=openjdk)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-green?style=flat-square&logo=springboot)
 ![Docker](https://img.shields.io/badge/Docker-Containerized-blue?style=flat-square&logo=docker)
@@ -7,7 +9,9 @@
 
 **Asthor Baliza** is a microservices-based platform, in active development, for IT infrastructure asset tracking, incident management and automated operational alerting.
 
-Today it offers an asset API and an incident API behind an API gateway. **There is no login yet.** See [Planned](#-planned) for what does not exist yet.
+Today it offers an asset API and an incident API behind an API gateway. **There is no login yet.** See [Planned](#planned) for what does not exist yet.
+
+To use it, follow [Install](#install). To change the code, follow [Development](#-development).
 
 ---
 
@@ -26,6 +30,8 @@ Today it offers an asset API and an incident API behind an API gateway. **There 
 [ Supabase: PostgreSQL ]
 ```
 
+The diagram shows the development environment. An installation uses a plain PostgreSQL 17 container instead of Supabase.
+
 ### Key Services
 
 - `api-gateway`: entry point. Routes `/api/v1/assets/**` and `/api/v1/incidents/**` to the core service and logs requests. No CORS origins are allowed.
@@ -34,11 +40,103 @@ Today it offers an asset API and an incident API behind an API gateway. **There 
 ## 🛠️ Tech Stack
 
 - **Backend:** Java 21, Spring Boot 4.2, Spring Cloud Gateway 5, Spring Data JPA, Flyway, Lombok.
-- **Database:** Supabase (PostgreSQL 17).
+- **Database:** Supabase (PostgreSQL 17) in development, PostgreSQL 17 in an installation.
 - **DevOps:** Docker, Docker Compose, multi-stage builds, GitHub Actions.
 - **Testing:** JUnit 5. Core service integration tests use Testcontainers with PostgreSQL 17.
 
-## 🚀 Getting Started
+## Install
+
+> **Warning:** this is a preliminary version with **no login**. Anyone who can reach the API can read and change the data. It listens only on `127.0.0.1`. Do not expose it to a network, and use test data only.
+
+> **Not published yet:** version `0.1.0-rc.1` has no release so far, so the downloads below do not work until it is published.
+
+> **Private images:** while the packages in GitHub Container Registry are private, run `docker login ghcr.io` before installing (`sudo docker login ghcr.io` if you install with `sudo`). Use your GitHub user and, as password, a token with the `read:packages` scope.
+
+### Requirements
+
+- Linux on `amd64`
+- Docker Engine with Docker Compose 2.20 or later
+- `bash`, `curl` and `sha256sum`
+
+Java, the Supabase CLI and the source code are not needed.
+
+### Download, verify and run
+
+```bash
+mkdir -p asthor-baliza-download
+cd asthor-baliza-download
+curl -fsSLO https://github.com/Spacewalker-100/Asthor-Baliza/releases/download/v0.1.0-rc.1/install.sh
+curl -fsSLO https://github.com/Spacewalker-100/Asthor-Baliza/releases/download/v0.1.0-rc.1/SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS && bash install.sh
+```
+
+The installer downloads the images, starts the database and both services, and waits until they are ready. Then check the health:
+
+```bash
+curl http://127.0.0.1:8080/actuator/health
+```
+
+### Another port
+
+The default port is 8080. To use another one, run the installer with `GATEWAY_PORT`, and use that port in the URLs. The installer remembers it.
+
+```bash
+GATEWAY_PORT=8090 bash install.sh
+```
+
+### With sudo
+
+If Docker requires `sudo` on your machine, run the installer with it:
+
+```bash
+sudo bash install.sh
+```
+
+To change the port, use `sudo GATEWAY_PORT=8090 bash install.sh`.
+
+It then installs in `/opt/asthor-baliza`, which only `root` can enter. For the commands below, open a root shell with `sudo -i`, use `/opt/asthor-baliza` instead of `~/asthor-baliza`, and leave with `exit`.
+
+### Where it is installed
+
+The installation folder is `~/asthor-baliza`, or `/opt/asthor-baliza` when run as `root`. It holds `compose.yml` and `.env`. The data is in the Docker volume `asthor-baliza_db-data`, not in that folder. To use another folder, set `ASTHOR_DIR` every time you run the installer. The installer stops if the folder holds other files, such as a clone of this repository.
+
+**Keep a private backup of `.env`.** It holds the database password. If the data exists and `.env` is missing, the installer stops without changing anything.
+
+### Back up the database
+
+With the services running:
+
+```bash
+cd ~/asthor-baliza
+(umask 077; docker compose exec -T db pg_dump -U postgres -Fc asthor > "asthor-$(date +%F-%H%M).dump")
+```
+
+Check that the command ends without errors. Keep the file and a copy of `.env` somewhere else. A restore procedure is not documented yet.
+
+### Update
+
+1. Back up the database.
+2. Download the files of the new version and run its installer, as in [Download, verify and run](#download-verify-and-run), with the new version in the URLs.
+
+The data, the password and the port are kept. Database migrations run when the new version starts.
+
+**You cannot go back to an earlier version.** The database is already migrated, and the installer refuses to install an older version.
+
+### Stop and start
+
+```bash
+cd ~/asthor-baliza
+docker compose stop
+```
+
+```bash
+cd ~/asthor-baliza
+docker compose start
+```
+
+Stopping keeps the data.
+
+## 🚀 Development
 
 ### Prerequisites
 
@@ -307,18 +405,36 @@ With Podman installed, it runs the integration tests in rootless containers, wit
 
 ## ⚙️ Continuous Integration
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly, and a [weekly scan](.github/workflows/security-weekly.yml) rebuilds and checks the images even without changes. GitHub CodeQL analyzes the code.
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets, validates the changelog version and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly, and a [weekly scan](.github/workflows/security-weekly.yml) rebuilds and checks the images even without changes. GitHub CodeQL analyzes the code.
+
+A push to `Master` with a new version in [CHANGELOG.md](CHANGELOG.md) also tests the installation with the scanned images. If everything passes, it publishes those images to GitHub Container Registry and creates a GitHub Release. Publishing does not deploy anything.
 
 ## 🩺 Troubleshooting
+
+Installation:
+
+- **The installer says the port is busy:** run it with another `GATEWAY_PORT`.
+- **The installer says the folder already has files:** set `ASTHOR_DIR` to an empty or new folder.
+- **The installer says Docker is not `amd64`:** the images are only published for `amd64`. Use another machine.
+- **The API answers `500` just after `docker compose start`:** wait a few seconds. The core service takes longer to start than the gateway.
+- **The installer says your user cannot use Docker:** run it with `sudo`.
+- **The image download answers `denied` or `unauthorized`:** run `docker login ghcr.io`, with `sudo` if you install with `sudo`.
+- **The installer says there is data but `.env` is missing:** follow the options in the message. Do not delete the volume: it holds your data.
+- **The services do not become ready:** run `docker compose logs --tail 50` in the installation folder, fix the problem and run the installer again.
+
+Development:
 
 - **Compose reports that the `asthor-local` network is missing:** start with `scripts/dev-up.sh`, which creates it.
 - **`dev-up.sh` reports that `asthor-local` does not restrict published ports to `127.0.0.1`:** run the two commands shown in the error message, then run `dev-up.sh` again.
 - **The API does not match this README after pulling changes:** the containers run the old build. Run `sudo ./scripts/dev-up.sh` again.
-- **A browser page cannot call the API:** expected. No CORS origins are allowed, and writes from other sites get `403`.
-- **The gateway answers `INVALID_HOST`:** it only accepts `127.0.0.1` and `localhost`. Add other names to `ALLOWED_HOSTS` in `.env`.
 - **`sh ./mvnw -B verify` fails without Docker:** use the verification script with Podman, or rely on CI.
 
-## 🗺️ Planned
+Both:
+
+- **A browser page cannot call the API:** expected. No CORS origins are allowed, and writes from other sites get `403`.
+- **The gateway answers `INVALID_HOST`:** by default it only accepts `127.0.0.1` and `localhost`. To allow other names, set `ALLOWED_HOSTS` in `.env` and start the services again. In an installation the names are added to the default ones. In development they replace them, so keep `127.0.0.1,localhost` in the list.
+
+## Planned
 
 None of the following is available yet:
 
@@ -328,7 +444,5 @@ None of the following is available yet:
 - SLA calculation and monitoring
 - SLA notices by email, before and after the deadline
 - Frontend
-- Published versions
-- One-command installation
 - CSV import of assets
 - Optional observability with Prometheus, Loki and Grafana

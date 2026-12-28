@@ -1,7 +1,7 @@
 # Spec 001: Asthor Baliza
 
 Fecha: 27-12-2026 · Actualizada: 28-12-2026 · Ver también `plan.md` y `tasks.md`
-Estado: fase 2 aprobada el 28-12-2026. Lo agregado ese día para las demás fases (HU-16 a HU-20) es **propuesta** hasta que se apruebe su detalle.
+Estado: fases 2 y 2B aprobadas el 28-12-2026; fase 2 cerrada ese día. HU-18 y HU-19 son **propuesta** hasta que se apruebe su detalle.
 
 ## Problema
 Los activos TI y sus incidentes necesitan un registro único, con responsable, estado, plazo de atención (SLA) y aviso cuando algo se vence. La fase 2 entrega la API de activos e incidentes; faltan login, pantallas, plazos y avisos.

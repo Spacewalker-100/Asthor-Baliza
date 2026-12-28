@@ -6,19 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0-rc.1] - 2026-12-28
+
+**Preliminary version with no login. It is not fit to be exposed to a network.** Anyone who can reach the API can read and change the data. It listens only on `127.0.0.1` by default. Use test data only.
+
+First versioned release of Asthor Baliza: an API to track IT assets and incidents. There is no web interface, SLA calculation or email alerting yet.
+
+[Installation instructions](https://github.com/Spacewalker-100/Asthor-Baliza/blob/v0.1.0-rc.1/README.md#install) (Linux `amd64`, Docker Compose 2.20 or later). Entries under "Changed" are relative to earlier builds from source.
+
 ### Added
 
-- Local environment on Supabase, started with `scripts/dev-up.sh` and stopped with `scripts/dev-down.sh`.
-- Database schema `asthor`, managed by Flyway migrations.
+- Installer for published versions: `install.sh` sets up PostgreSQL 17 and both services with Docker Compose, generates the database password, keeps data when run again or updated, and refuses to go back to an older version.
+- Automatic publication: a new version in this changelog on `Master`, with CI passing, publishes the images to GitHub Container Registry and creates a GitHub Release with `install.sh`, `compose.yml` and their SHA-256 sums.
+- README in Spanish, `README.es.md`.
+- Asset API: create, get, list, edit (`PUT /api/v1/assets/{id}`) and decommission (`POST /api/v1/assets/{id}/decommission`). Decommissioning is rejected while the asset has open or in progress incidents.
+- Incident API: create, get, list with filters and sorting by creation date, assign, and change status. An incident cannot be reopened if its asset is decommissioned.
+- `updatedAt` in asset responses.
+- Optimistic locking for incidents: a conflicting change returns `409 CONCURRENT_MODIFICATION`.
+- Database schema `asthor`, managed by Flyway migrations applied on startup.
+- Database migration `V2`: audit columns, incident assignee and version, and incident indexes. Existing timestamps are converted to `TIMESTAMPTZ`, reading them as UTC.
+- Local development environment on Supabase, started with `scripts/dev-up.sh` and stopped with `scripts/dev-down.sh`.
 - `CORE_SERVICE_URL` setting to configure where the gateway reaches the core service.
 - GitHub Actions CI with tests, secret scan and image scan.
 - Dependabot updates for Maven, Docker and GitHub Actions.
-- Project specs, agent definitions and verification skills.
-- Incident API: create, get, list with filters and sorting by creation date, assign, and change status. An incident cannot be reopened if its asset is decommissioned.
-- Asset editing (`PUT /api/v1/assets/{id}`) and decommissioning (`POST /api/v1/assets/{id}/decommission`). Decommissioning is rejected while the asset has open or in progress incidents.
-- `updatedAt` in asset responses.
-- Database migration `V2`, applied on startup: audit columns, incident assignee and version, and incident indexes. Existing timestamps are converted to `TIMESTAMPTZ`, reading them as UTC.
-- Optimistic locking for incidents: a conflicting change returns `409 CONCURRENT_MODIFICATION`.
 - Local verification script, `.claude/skills/verificar-asthor/scripts/verificar.sh`, which runs the integration tests with rootless Podman.
 
 ### Changed

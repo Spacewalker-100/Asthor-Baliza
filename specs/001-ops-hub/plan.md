@@ -129,7 +129,7 @@ Formato RFC 9457 mediante `ProblemDetail` de Spring, con `code` como propiedad a
 | Guardar `resolved_at` y `closed_at` ya | No se podrían reconstruir después para medir el SLA |
 | Bloqueo optimista en incidentes | En la fase 4 la tarea programada y las personas modificarán las mismas filas |
 
-## Fase 2B: publicación e instalación (propuesta)
+## Fase 2B: publicación e instalación
 
 ### Publicación
 Un trabajo nuevo en `ci.yml`, que depende de `ci-ok` y corre solo con un push a `Master`. Así publica exactamente el commit que pasó la CI, sin otro workflow ni credenciales nuevas.

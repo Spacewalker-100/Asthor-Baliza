@@ -14,15 +14,15 @@
 - [x] T05 — Probar el arranque: `sudo ./scripts/dev-up.sh` (lo ejecuta el usuario) y `/actuator/health` responde `UP` · Agente: qa · Depende de: T02, T03 · HU: —
 - [x] T06 — Revisión de seguridad de la fase 0 · Agente: revisor-seguridad · Depende de: T05 · HU: —
 
-## Fase 1: integración continua (en curso)
+## Fase 1: integración continua (cerrada el 28-12-2026)
 Hecho fuera de las tareas: migración a Spring Boot 4.2.1 y Spring Cloud 2026.0.1 (commit `f6160e0`).
 
 - [x] T07 — GitHub Actions: pruebas de ambos servicios en paralelo, con caché de Maven · Agente: devops · Depende de: T02 · HU: —
-- [ ] T08 — Dependabot, búsqueda de secretos y Trivy · Agente: devops · Depende de: T07 · HU: —
-- [ ] T09 — Confirmar CI en verde tras el push del usuario y revisar permisos del workflow · Agente: revisor-seguridad · Depende de: T07, T08 · HU: —
-- [ ] T71 — Análisis semanal programado de imágenes y dependencias, y CodeQL activo en GitHub · Agente: devops · Depende de: T08 · HU: —
+- [x] T08 — Dependabot, búsqueda de secretos y Trivy · Agente: devops · Depende de: T07 · HU: —
+- [x] T09 — Confirmar CI en verde tras el push del usuario y revisar permisos del workflow · Agente: revisor-seguridad · Depende de: T07, T08 · HU: —
+- [x] T71 — Análisis semanal programado de imágenes y dependencias, y CodeQL activo en GitHub · Agente: devops · Depende de: T08 · HU: —
 
-## Fase 2: núcleo de incidentes (falta confirmar la CI tras el push)
+## Fase 2: núcleo de incidentes (cerrada el 28-12-2026)
 **Para comenzar:** fase 0 cerrada. D1 a D4 aprobadas. T12 va primero.
 
 ### Preparación
@@ -48,15 +48,15 @@ Hecho fuera de las tareas: migración a Spring Boot 4.2.1 y Spring Cloud 2026.0.
 - [x] T25 — README (API y pruebas), changelog y propuesta de comando `verify` para `CLAUDE.md` · Agente: documentador · Depende de: T24 · HU: —
 - [x] T26 — Revisión de seguridad de la fase 2 · Agente: revisor-seguridad · Depende de: T11, T23, T24 · HU: —
 
-## Fase 2B: publicación e instalación (propuesta)
-**Para comenzar:** fase 2 cerrada. D6 aprobada.
+## Fase 2B: publicación e instalación (en curso, aprobada el 28-12-2026)
+D6 aprobada. T49, T50 y T52 están escritas y probadas en local; se marcan cuando se vean correr en GitHub.
 
 - [ ] T49 — `ci.yml`: detectar y validar la versión nueva de `CHANGELOG.md` en `Master`, sin cancelar ejecuciones en esa rama · Agente: devops · Depende de: T26 · HU: HU-16
 - [ ] T50 — Publicar en GHCR las imágenes analizadas y crear la Release al final, con reintento seguro · Agente: devops · Depende de: T49 · HU: HU-16
-- [ ] T51 — `deploy/compose.yml` e `install.sh`, con clave generada y mensajes de error claros · Agente: devops · Depende de: T26 · HU: HU-17
+- [x] T51 — `deploy/compose.yml` e `install.sh`, con clave generada y mensajes de error claros · Agente: devops · Depende de: T26 · HU: HU-17
 - [ ] T52 — Prueba en CI de instalación limpia, reinstalación y casos de error; si falla, no se publica · Agente: devops · Depende de: T50, T51 · HU: HU-16, HU-17
-- [ ] T53 — `README.es.md`, sección de instalación en ambos README y changelog de `0.1.0-rc.1` · Agente: documentador · Depende de: T51 · HU: HU-17, HU-20
-- [ ] T69 — CI: comparar secciones y bloques de comandos de ambos README · Agente: devops · Depende de: T53 · HU: HU-20
+- [x] T53 — `README.es.md`, sección de instalación en ambos README y changelog de `0.1.0-rc.1` · Agente: documentador · Depende de: T51 · HU: HU-17, HU-20
+- [x] T69 — CI: comparar secciones y bloques de comandos de ambos README · Agente: devops · Depende de: T53 · HU: HU-20
 - [ ] T54 — Verificar `0.1.0-rc.1`, que el usuario publica al llevarla a `Master` e instala con el comando entregado · Agente: qa · Depende de: T52, T53, T69 · HU: HU-16, HU-17
 - [ ] T55 — Revisión de seguridad de la fase 2B, previa a `0.1.0`: permisos, imágenes, instalador y claves · Agente: revisor-seguridad · Depende de: T54 · HU: —
 
