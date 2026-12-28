@@ -9,7 +9,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Data
 @NoArgsConstructor
@@ -30,5 +30,5 @@ public class AssetDTO {
     @NotNull(message = "Status is mandatory")
     private AssetStatus status;
 
-    private LocalDateTime createdAt;
+    private Instant createdAt;
 }

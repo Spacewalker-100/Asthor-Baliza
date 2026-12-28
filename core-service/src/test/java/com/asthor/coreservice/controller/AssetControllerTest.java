@@ -14,7 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -50,7 +50,7 @@ class AssetControllerTest {
                 .type(AssetType.DATABASE)
                 .ipAddress("192.168.1.50")
                 .status(AssetStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
+                .createdAt(Instant.parse("2026-12-27T15:00:00Z"))
                 .build();
 
         when(assetService.createAsset(any(AssetDTO.class))).thenReturn(responseDto);
@@ -62,7 +62,8 @@ class AssetControllerTest {
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Database Server 01"))
                 .andExpect(jsonPath("$.type").value("DATABASE"))
-                .andExpect(jsonPath("$.status").value("ACTIVE"));
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.createdAt").value("2026-12-27T15:00:00Z"));
     }
 
     @Test
