@@ -18,13 +18,14 @@ public class LoggingGlobalFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         long startTime = System.currentTimeMillis();
         String method = exchange.getRequest().getMethod().name();
-        String uri = exchange.getRequest().getURI().toString();
+        // Raw path only: query values may be sensitive, and encoded line breaks stay encoded.
+        String path = exchange.getRequest().getURI().getRawPath();
 
-        log.info("Incoming request: [{}] {}", method, uri);
+        log.info("Incoming request: [{}] {}", method, path);
 
         return chain.filter(exchange).then(Mono.fromRunnable(() -> {
             long duration = System.currentTimeMillis() - startTime;
-            log.info("Completed request: [{}] {} - Execution Time: {} ms", method, uri, duration);
+            log.info("Completed request: [{}] {} - Execution Time: {} ms", method, path, duration);
         }));
     }
 
