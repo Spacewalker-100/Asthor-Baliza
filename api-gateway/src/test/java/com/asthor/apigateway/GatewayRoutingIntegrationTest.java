@@ -50,14 +50,8 @@ public class GatewayRoutingIntegrationTest {
 
     @DynamicPropertySource
     static void dynamicProperties(DynamicPropertyRegistry registry) {
-        String mockUri = "http://localhost:" + mockCoreService.getPort();
-        registry.add("spring.cloud.gateway.routes[0].id", () -> "core-assets-route");
-        registry.add("spring.cloud.gateway.routes[0].uri", () -> mockUri);
-        registry.add("spring.cloud.gateway.routes[0].predicates[0]", () -> "Path=/api/v1/assets/**");
-
-        registry.add("spring.cloud.gateway.routes[1].id", () -> "core-incidents-route");
-        registry.add("spring.cloud.gateway.routes[1].uri", () -> mockUri);
-        registry.add("spring.cloud.gateway.routes[1].predicates[0]", () -> "Path=/api/v1/incidents/**");
+        // Only the target URL is overridden, so the routes under test are the ones in application.yml.
+        registry.add("CORE_SERVICE_URL", () -> "http://localhost:" + mockCoreService.getPort());
     }
 
     @Test

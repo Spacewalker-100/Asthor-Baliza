@@ -5,14 +5,14 @@ import com.asthor.coreservice.domain.enums.AssetStatus;
 import com.asthor.coreservice.domain.enums.AssetType;
 import com.asthor.coreservice.dto.AssetDTO;
 import com.asthor.coreservice.service.AssetService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDateTime;
 
@@ -30,7 +30,7 @@ class AssetControllerTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper jsonMapper;
 
     @MockitoBean
     private AssetService assetService;
@@ -57,7 +57,7 @@ class AssetControllerTest {
 
         mockMvc.perform(post("/api/v1/assets")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(requestDto)))
+                        .content(jsonMapper.writeValueAsString(requestDto)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Database Server 01"))
@@ -73,7 +73,7 @@ class AssetControllerTest {
 
         mockMvc.perform(post("/api/v1/assets")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(invalidDto)))
+                        .content(jsonMapper.writeValueAsString(invalidDto)))
                 .andExpect(status().isBadRequest());
     }
 }

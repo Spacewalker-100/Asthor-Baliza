@@ -6,16 +6,18 @@ spring:
     name: api-gateway
   cloud:
     gateway:
-      # No CORS on purpose: browsers block other sites until the frontend origin is allowed.
-      routes:
-        - id: core-assets-route
-          uri: ${CORE_SERVICE_URL:http://localhost:8081}
-          predicates:
-            - Path=/api/v1/assets/**
-        - id: core-incidents-route
-          uri: ${CORE_SERVICE_URL:http://localhost:8081}
-          predicates:
-            - Path=/api/v1/incidents/**
+      server:
+        webflux:
+          # No CORS on purpose: browsers block other sites until the frontend origin is allowed.
+          routes:
+            - id: core-assets-route
+              uri: ${CORE_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/assets/**
+            - id: core-incidents-route
+              uri: ${CORE_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/incidents/**
 
 management:
   endpoints:
