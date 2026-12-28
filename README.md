@@ -7,7 +7,7 @@
 
 **Asthor Baliza** is a microservices-based platform, in active development, for IT infrastructure asset tracking, incident management and automated operational alerting.
 
-Today it offers an asset API behind an API gateway. See [Planned](#-planned) for what does not exist yet.
+Today it offers an asset API and an incident API behind an API gateway. **There is no login yet.** See [Planned](#-planned) for what does not exist yet.
 
 ---
 
@@ -29,7 +29,7 @@ Today it offers an asset API behind an API gateway. See [Planned](#-planned) for
 ### Key Services
 
 - `api-gateway`: entry point. Routes `/api/v1/assets/**` and `/api/v1/incidents/**` to the core service and logs requests. No CORS origins are allowed.
-- `core-service`: asset inventory. It also has the incident data model, but no incident API.
+- `core-service`: asset inventory and incident management.
 
 ## 🛠️ Tech Stack
 
@@ -51,8 +51,8 @@ Today it offers an asset API behind an API gateway. See [Planned](#-planned) for
 Clone the repository:
 
 ```bash
-git clone https://github.com/Spacewalker-100/asthor-project.git
-cd asthor-project
+git clone https://github.com/Spacewalker-100/asthor-baliza.git
+cd asthor-baliza
 ```
 
 Start everything (Supabase, core-service and api-gateway):
@@ -79,43 +79,58 @@ sudo ./scripts/dev-down.sh
 
 The defaults target the local Supabase. To override them, copy `.env.example` to `.env`, which Git ignores.
 
-The API has no authentication yet. Keep it on `127.0.0.1`, which is the default. Only the gateway publishes a port in Docker Compose.
+> **Warning:** the API has no authentication. Anyone who can reach it can read and change the data. Keep it on `127.0.0.1`, which is the default, and use test data only. Only the gateway publishes a port in Docker Compose.
 
 ### Database Schema
 
-Flyway migrations in `core-service/src/main/resources/db/migration` manage the `asthor` schema. Never edit an applied migration; add a new one.
+Flyway migrations in `core-service/src/main/resources/db/migration` manage the `asthor` schema and run when the core service starts. Never edit an applied migration; add a new one.
+
+`V2` adds audit columns, incident assignment and indexes, and converts existing timestamps to `TIMESTAMPTZ`, reading them as UTC.
 
 ## 📡 API
 
-All requests go through the gateway on port 8080. No authentication is required.
+All requests go through the gateway on port 8080. Bodies are JSON. Dates are ISO 8601 in UTC.
 
-| Method | Path | Result |
+| Method | Path | Success |
 |---|---|---|
-| `POST` | `/api/v1/assets` | `201` with the created asset; `400` if validation fails |
-| `GET` | `/api/v1/assets` | `200` with all assets |
-| `GET` | `/api/v1/assets/{id}` | `200` with the asset; `404` if it does not exist |
+| `POST` | `/api/v1/assets` | `201` with the asset |
+| `GET` | `/api/v1/assets?page&size` | `200` with a page, ordered by `id` |
+| `GET` | `/api/v1/assets/{id}` | `200` with the asset |
+| `PUT` | `/api/v1/assets/{id}` | `200` with the updated asset |
+| `POST` | `/api/v1/assets/{id}/decommission` | `200` with the asset |
+| `POST` | `/api/v1/incidents` | `201` with the incident and a relative `Location` header |
+| `GET` | `/api/v1/incidents?status&severity&assetId&assignee&page&size&sort` | `200` with a page |
+| `GET` | `/api/v1/incidents/{id}` | `200` with the incident |
+| `PUT` | `/api/v1/incidents/{id}/assignee` | `200` with the incident |
+| `PUT` | `/api/v1/incidents/{id}/status` | `200` with the incident |
 | `GET` | `/actuator/health` | Gateway health |
 
-Asset fields:
+Nothing is physically deleted.
+
+### Pages
+
+Lists return a page. `page` starts at 0 (default 0, maximum 21474836). `size` goes from 1 to 100 (default 20).
+
+```json
+{"content": [], "page": 0, "size": 20, "totalElements": 0, "totalPages": 0}
+```
+
+### Assets
 
 | Field | Required | Values |
 |---|---|---|
-| `name` | yes | non-blank text |
+| `name` | yes | non-blank, up to 255 characters |
 | `type` | yes | `SERVER`, `WORKSTATION`, `DATABASE`, `NETWORK_DEVICE`, `FIREWALL`, `APPLICATION`, `CLOUD_RESOURCE`, `OTHER` |
-| `status` | yes | `ACTIVE`, `INACTIVE`, `UNDER_MAINTENANCE`, `DECOMMISSIONED`, `COMPROMISED` |
-| `ipAddress` | no | text |
+| `status` | yes | `ACTIVE`, `INACTIVE`, `UNDER_MAINTENANCE`, `COMPROMISED` |
+| `ipAddress` | no | text up to 255 characters; the format is not checked |
 
-`id` and `createdAt` are set by the server.
-
-Create an asset:
+The server sets `id`, `createdAt` and `updatedAt`.
 
 ```bash
 curl -i -X POST http://127.0.0.1:8080/api/v1/assets \
   -H 'Content-Type: application/json' \
   -d '{"name":"demo-server-01","type":"SERVER","status":"ACTIVE","ipAddress":"192.0.2.10"}'
 ```
-
-Example response body:
 
 ```json
 {
@@ -124,9 +139,147 @@ Example response body:
   "type": "SERVER",
   "ipAddress": "192.0.2.10",
   "status": "ACTIVE",
-  "createdAt": "2026-01-15T10:30:00"
+  "createdAt": "2026-01-15T10:30:00Z",
+  "updatedAt": "2026-01-15T10:30:00Z"
 }
 ```
+
+The examples below assume `id` 1. Use the ids returned to you.
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/assets?page=0&size=20'
+```
+
+`PUT` replaces all the fields: an omitted `ipAddress` is cleared.
+
+```bash
+curl -X PUT http://127.0.0.1:8080/api/v1/assets/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"demo-server-01","type":"SERVER","status":"UNDER_MAINTENANCE","ipAddress":"192.0.2.10"}'
+```
+
+Decommissioning sets `status` to `DECOMMISSIONED`. It cannot be undone through the API, and the asset can no longer be edited or receive incidents. It is rejected while the asset has `OPEN` or `IN_PROGRESS` incidents.
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/assets/1/decommission
+```
+
+### Incidents
+
+| Field | Required | Values |
+|---|---|---|
+| `title` | yes | non-blank, up to 255 characters |
+| `severity` | yes | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` |
+| `description` | no | up to 5000 characters |
+| `assetId` | no | id of an asset that is not decommissioned |
+
+A new incident is always `OPEN`; a `status` sent on creation is ignored.
+
+```bash
+curl -i -X POST http://127.0.0.1:8080/api/v1/incidents \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Demo high CPU","severity":"HIGH","assetId":1}'
+```
+
+The response has `Location: /api/v1/incidents/1` and this body:
+
+```json
+{
+  "id": 1,
+  "title": "Demo high CPU",
+  "description": null,
+  "severity": "HIGH",
+  "status": "OPEN",
+  "assignee": null,
+  "assetId": 1,
+  "createdAt": "2026-01-15T11:00:00Z",
+  "updatedAt": "2026-01-15T11:00:00Z",
+  "slaDueDate": null,
+  "resolvedAt": null,
+  "closedAt": null
+}
+```
+
+`slaDueDate` is always `null`: SLA calculation is not implemented yet.
+
+Listing filters are optional and combined with "and". `assignee` is an exact match. `sort` is `createdAt,desc` (default) or `createdAt,asc`.
+
+```bash
+curl 'http://127.0.0.1:8080/api/v1/incidents?status=OPEN&severity=HIGH&assetId=1&sort=createdAt,asc'
+```
+
+```bash
+curl http://127.0.0.1:8080/api/v1/incidents/1
+```
+
+Assign or reassign, only while `OPEN` or `IN_PROGRESS`. `assignee` is non-blank free text up to 100 characters.
+
+```bash
+curl -X PUT http://127.0.0.1:8080/api/v1/incidents/1/assignee \
+  -H 'Content-Type: application/json' \
+  -d '{"assignee":"demo-technician"}'
+```
+
+Change the status:
+
+```bash
+curl -X PUT http://127.0.0.1:8080/api/v1/incidents/1/status \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"IN_PROGRESS"}'
+```
+
+| From | Allowed to |
+|---|---|
+| `OPEN` | `IN_PROGRESS` |
+| `IN_PROGRESS` | `RESOLVED` |
+| `RESOLVED` | `CLOSED`, or `IN_PROGRESS` (reopen) |
+| `CLOSED` | none |
+
+Any other change, including to the same status, is rejected. `RESOLVED` sets `resolvedAt`, `CLOSED` sets `closedAt`, and reopening clears `resolvedAt`. An incident cannot be reopened if its asset is decommissioned, but it can be closed.
+
+Two simultaneous changes to the same incident do not overwrite each other: the later one gets `409 CONCURRENT_MODIFICATION`. Read it again and retry.
+
+### Errors
+
+Errors from the core service, and requests rejected by the gateway, are `application/problem+json` with a stable `code`. Validation errors also list `errors`.
+
+```bash
+curl -i -X POST http://127.0.0.1:8080/api/v1/incidents \
+  -H 'Content-Type: application/json' \
+  -d '{"severity":"HIGH"}'
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "instance": "/api/v1/incidents",
+  "code": "VALIDATION_ERROR",
+  "errors": [{"field": "title", "message": "Title is mandatory"}]
+}
+```
+
+| HTTP | `code` | When |
+|---|---|---|
+| `400` | `VALIDATION_ERROR` | Invalid field, path or query parameter, including `DECOMMISSIONED` in an asset body |
+| `400` | `MALFORMED_REQUEST` | Unreadable JSON, unknown or numeric enum value, or invalid `assetId` in the body |
+| `403` | `FORBIDDEN_ORIGIN` | Gateway: write sent by a web page of another site |
+| `403` | `INVALID_HOST` | Gateway: unknown `Host` header |
+| `404` | `ASSET_NOT_FOUND`, `INCIDENT_NOT_FOUND` | The id does not exist |
+| `404` | `RESOURCE_NOT_FOUND` | Unknown path under a routed prefix |
+| `405` | `METHOD_NOT_ALLOWED` | For example, `DELETE` |
+| `409` | `ASSET_DECOMMISSIONED` | The operation needs an asset that is not decommissioned |
+| `409` | `ASSET_HAS_ACTIVE_INCIDENTS` | Decommission with `OPEN` or `IN_PROGRESS` incidents |
+| `409` | `INVALID_STATUS_TRANSITION` | Status change not allowed |
+| `409` | `INCIDENT_NOT_ASSIGNABLE` | The incident is `RESOLVED` or `CLOSED` |
+| `409` | `CONCURRENT_MODIFICATION` | Another request changed the incident first, or kept the record locked for more than 5 seconds |
+| `413` | `PAYLOAD_TOO_LARGE` | Gateway: body larger than 64 KB |
+| `415` | `UNSUPPORTED_MEDIA_TYPE` | The body is not JSON |
+| `500` | `INTERNAL_ERROR` | Unexpected error; details are only in the server log |
+
+Other `4xx` errors use the HTTP status name, such as `NOT_ACCEPTABLE`. Other errors produced by the gateway, for example when the core service is down, do not follow this format yet.
 
 ## 🧪 Tests
 
@@ -142,17 +295,28 @@ cd core-service
 sh ./mvnw -B test
 ```
 
-`test` does not need Docker. In `core-service`, `sh ./mvnw -B verify` also runs the integration tests (`*IT`) against PostgreSQL. It requires Docker and fails without it. CI runs `verify` for both services.
+`test` does not need Docker. In `core-service`, `sh ./mvnw -B verify` also runs the integration tests (`*IT`) against PostgreSQL 17. It needs a container engine and fails without one. CI runs `verify` for both services and is the official check.
+
+To check everything locally, run this from the repository root:
+
+```bash
+bash .claude/skills/verificar-asthor/scripts/verificar.sh
+```
+
+With Podman installed, it runs the integration tests in rootless containers, without `sudo`. Without Podman, it skips them and says so. It also validates Compose and the scripts and, if the environment is running, makes read-only requests through the gateway. Add `--sin-entorno` to skip those requests. Its messages are in Spanish.
 
 ## ⚙️ Continuous Integration
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly.
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly, and a [weekly scan](.github/workflows/security-weekly.yml) rebuilds and checks the images even without changes. GitHub CodeQL analyzes the code.
 
 ## 🩺 Troubleshooting
 
 - **Compose reports that the `asthor-local` network is missing:** start with `scripts/dev-up.sh`, which creates it.
 - **`dev-up.sh` reports that `asthor-local` does not restrict published ports to `127.0.0.1`:** run the two commands shown in the error message, then run `dev-up.sh` again.
-- **`/api/v1/incidents` returns `404`:** expected. The gateway route exists, but the incident API does not.
+- **The API does not match this README after pulling changes:** the containers run the old build. Run `sudo ./scripts/dev-up.sh` again.
+- **A browser page cannot call the API:** expected. No CORS origins are allowed, and writes from other sites get `403`.
+- **The gateway answers `INVALID_HOST`:** it only accepts `127.0.0.1` and `localhost`. Add other names to `ALLOWED_HOSTS` in `.env`.
+- **`sh ./mvnw -B verify` fails without Docker:** use the verification script with Podman, or rely on CI.
 
 ## 🗺️ Planned
 
@@ -161,7 +325,10 @@ None of the following is available yet:
 - JWT validation (Supabase Auth) in the gateway and core service
 - Roles
 - Rate limiting
-- Incident API
-- SLA monitoring
-- Alerts
+- SLA calculation and monitoring
+- SLA notices by email, before and after the deadline
 - Frontend
+- Published versions
+- One-command installation
+- CSV import of assets
+- Optional observability with Prometheus, Loki and Grafana

@@ -13,6 +13,7 @@ Cliente → `api-gateway` (:8080) → `core-service` (:8081) → Supabase (Postg
 ## Comandos
 - Pruebas: `sh ./mvnw -B test` dentro de `api-gateway` o `core-service` (se pueden correr en paralelo).
 - Empaquetar: `sh ./mvnw -B package`.
+- Verificación completa: `bash .claude/skills/verificar-asthor/scripts/verificar.sh` (con `--sin-entorno` omite el recorrido). Usa Podman sin `sudo`; la CI sigue siendo la verificación oficial.
 - Validar Compose: `docker compose config -q`.
 - Levantar todo: `sudo ./scripts/dev-up.sh`. **Lo ejecuta el usuario**; los agentes no tienen acceso a Docker y deben pedirlo.
 
