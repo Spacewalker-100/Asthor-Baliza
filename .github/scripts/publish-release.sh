@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# Pushes the loaded images and then creates the release. Safe to run again after
-# a partial failure: the release is last, and a published one is never replaced.
+# Pushes the loaded images, writes their digests into the release files and then
+# creates the release. Safe to run again after a partial failure: the release is
+# last, and a published one is never replaced.
 #
-#   publish-release.sh VERSION PRERELEASE NOTES_FILE ASSETS_DIR
+#   publish-release.sh VERSION PRERELEASE NOTES_FILE SOURCE_DIR ASSETS_DIR
 #
 # Env: IMAGE_PREFIX, GITHUB_REPOSITORY, GITHUB_SHA, GH_TOKEN. The images must be
 # loaded and the registry logged in.
 set -euo pipefail
 . "$(dirname "$0")/release-lib.sh"
 
-usage='usage: publish-release.sh VERSION PRERELEASE NOTES_FILE ASSETS_DIR'
+usage='usage: publish-release.sh VERSION PRERELEASE NOTES_FILE SOURCE_DIR ASSETS_DIR'
 version=${1:?$usage}
 prerelease=${2:?$usage}
 notes=${3:?$usage}
-assets=${4:?$usage}
+source_dir=${4:?$usage}
+assets=${5:?$usage}
 tag="v$version"
 
 # Checked again here: re-running a failed job reuses the old plan.
@@ -38,9 +40,13 @@ if [ "$prerelease" = false ]; then
   [ "$newest" != "$tag" ] || latest=true
 fi
 
+digests=()
 for module in core-service api-gateway; do
-  docker push "${IMAGE_PREFIX}-${module}:${version}"
+  digest=$(push_image "${IMAGE_PREFIX}-${module}:${version}")
+  digests+=("$digest")
 done
+# compose.yml and SHA256SUMS can only be written now that the digests are known.
+bash "$(dirname "$0")/release-assets.sh" "$version" "$source_dir" "$assets" "${digests[@]}"
 if [ "$latest" = true ]; then
   for module in core-service api-gateway; do
     docker tag "${IMAGE_PREFIX}-${module}:${version}" "${IMAGE_PREFIX}-${module}:latest"

@@ -22,6 +22,8 @@ VERSION="@VERSION@"
 
 RELEASES=https://github.com/Spacewalker-100/Asthor-Baliza/releases/download
 staging=
+new_env=
+new_compose=
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -32,6 +34,8 @@ die() {
 }
 
 cleanup() {
+  if [[ -n $new_env ]]; then rm -f -- "$new_env"; fi
+  if [[ -n $new_compose ]]; then rm -f -- "$new_compose"; fi
   if [[ -n $staging ]]; then rm -rf -- "$staging"; fi
 }
 
@@ -57,9 +61,33 @@ check_requirements() {
   fi
 
   local tool
-  for tool in sha256sum od awk sed sort mktemp; do
+  for tool in sha256sum od awk sed sort mktemp stat; do
     command -v "$tool" >/dev/null 2>&1 || die "falta el comando '$tool'." "Instálalo y vuelve a ejecutar."
   done
+}
+
+# Before Docker Engine 28.0.0, other hosts on the same network segment could reach ports published on
+# 127.0.0.1 (moby/moby#45610), and there is no login yet. Podman numbers its versions differently and
+# publishes ports in its own way, so it is let through with a notice.
+check_server_version() {
+  local components version major arch
+  if components=$(docker version --format '{{range .Server.Components}}{{.Name}};{{end}}' 2>/dev/null); then
+    if [[ $components != *Podman* ]]; then
+      version=$(docker version --format '{{.Server.Version}}' 2>/dev/null) || version=
+      major=${version%%.*}
+      if ! [[ $major =~ ^[1-9][0-9]*$ ]] || ((major < 28)); then
+        die "el servidor es Docker Engine '${version:-desconocido}' y se necesita la versión 28 o posterior." \
+          "Antes de la 28, otros equipos de la misma red podían llegar a los puertos publicados en 127.0.0.1." \
+          "Actualiza Docker Engine y vuelve a ejecutar. No se instaló nada."
+      fi
+      return 0
+    fi
+  else
+    # Podman used directly as 'docker' reports no server in 'version'.
+    arch=$(docker info --format '{{.Host.Arch}}' 2>/dev/null) && [[ $arch =~ ^[a-z0-9]+$ ]] ||
+      die "no se pudo determinar la versión del servidor de Docker." "No se instaló nada."
+  fi
+  say "AVISO: el motor es Podman; no se exige la versión mínima de Docker Engine."
 }
 
 # Images are only published for amd64. The server is what matters: it may not be this machine.
@@ -73,10 +101,24 @@ check_architecture() {
       "Instala en un equipo Linux amd64 (x86_64). No se instaló nada."
 }
 
+# Whoever can write in the installation folder can replace compose.yml, which decides what runs.
+check_private() {
+  local mode
+  [[ -d $1 ]] || die "$1 no es una carpeta." "Usa otra ruta con ASTHOR_DIR. No se modificó nada."
+  mode=$(stat -L -c %a -- "$1") || die "no se pudieron leer los permisos de $1."
+  [[ -O $1 ]] ||
+    die "la carpeta $1 no pertenece al usuario que ejecuta el instalador." \
+      "Ejecútalo con el dueño de la carpeta o usa otra con ASTHOR_DIR. No se modificó nada."
+  (((8#$mode & 8#022) == 0)) ||
+    die "otros usuarios pueden escribir en $1 (permisos $mode)." \
+      "Corrígelo con: chmod go-w $(printf '%q' "$1")" "No se modificó nada."
+}
+
 # Never write among other files, such as a clone of the repository, where compose.yml would take
 # precedence over docker-compose.yml. A .env with ASTHOR_PROJECT marks a folder as an installation.
 check_folder() {
   [[ -e $1 ]] || return 0
+  check_private "$1"
   if [[ -f $1/.env ]] && grep -q '^ASTHOR_PROJECT=.' "$1/.env" 2>/dev/null; then return 0; fi
   local contents
   contents=$(ls -A -- "$1" 2>/dev/null) ||
@@ -134,6 +176,7 @@ main() {
     die "este instalador no pertenece a una versión publicada." "Descarga install.sh desde una Release del proyecto."
 
   check_requirements
+  check_server_version
   check_architecture
 
   local dir default_dir
@@ -227,12 +270,15 @@ ENV
   fi
 
   mkdir -p -- "$dir"
+  check_private "$dir"
   # Through temporary files in the same folder, so an interruption never leaves a partial file.
-  cp -- "$staging/.env" "$env_file.new"
-  chmod 600 "$env_file.new"
-  mv -- "$env_file.new" "$env_file"
-  cp -- "$staging/compose.yml" "$dir/compose.yml.new"
-  mv -- "$dir/compose.yml.new" "$dir/compose.yml"
+  # mktemp creates them with mode 600 and never follows a name that already exists.
+  new_env=$(mktemp "$dir/.env.XXXXXX")
+  cp -- "$staging/.env" "$new_env"
+  mv -f -- "$new_env" "$env_file"
+  new_compose=$(mktemp "$dir/.compose.yml.XXXXXX")
+  cp -- "$staging/compose.yml" "$new_compose"
+  mv -f -- "$new_compose" "$dir/compose.yml"
 
   local hint='docker compose -f'
   if ((EUID == 0)) && command -v sudo >/dev/null 2>&1; then hint="sudo $hint"; fi

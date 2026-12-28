@@ -1,6 +1,7 @@
 name: Image scan
 
-# Shared by ci.yml and security-weekly.yml: build both images and scan them.
+# Shared by ci.yml and security-weekly.yml: build both images and scan them, and
+# report on the third-party images of deploy/compose.yml.
 on:
   workflow_call:
     inputs:
@@ -21,10 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         module: [api-gateway, core-service]
-    env:
-      # Not tracked by Dependabot: update version and checksum together.
-      TRIVY_VERSION: 0.77.0
-      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,12 +37,7 @@ jobs:
             "./${MODULE}"
 
       - name: Install Trivy
-        run: |
-          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
-          cd "$RUNNER_TEMP"
-          curl -sSfLO "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/${archive}"
-          echo "${TRIVY_SHA256}  ${archive}" | sha256sum -c -
-          tar xzf "$archive" trivy
+        run: bash .github/scripts/install-trivy.sh "$RUNNER_TEMP"
 
       - name: Scan image (fixable CRITICAL and HIGH)
         env:
@@ -76,3 +68,20 @@ jobs:
           compression-level: 0
           retention-days: 3
           overwrite: true
+
+  # We cannot fix the official PostgreSQL image, so its findings are reported
+  # (summary and warning) and do not block. A scan that cannot run still fails.
+  third-party:
+    name: scan (third-party)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy
+        run: bash .github/scripts/install-trivy.sh "$RUNNER_TEMP"
+
+      - name: Report on third-party images (fixable CRITICAL and HIGH)
+        run: bash .github/scripts/scan-third-party.sh "$RUNNER_TEMP/trivy" deploy/compose.yml

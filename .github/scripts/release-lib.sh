@@ -26,3 +26,17 @@ gh_find() {
 release_exists() {
   gh_find "releases/tags/$1" > /dev/null
 }
+
+# Pushes an image and prints the digest that the registry answered with. Extra
+# arguments go to 'docker push'.
+push_image() {
+  local out digest
+  if ! out=$(docker push "$@" 2>&1); then
+    printf '%s\n' "$out" >&2
+    return 1
+  fi
+  printf '%s\n' "$out" >&2
+  digest=$(sed -n 's/^.*digest: \(sha256:[0-9a-f]\{64\}\).*$/\1/p' <<< "$out" | tail -n 1)
+  [ -n "$digest" ] || fail "docker push ${!#} returned no digest"
+  echo "$digest"
+}

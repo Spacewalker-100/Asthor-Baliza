@@ -21,7 +21,8 @@ x-java-healthcheck: &java-healthcheck
 services:
   db:
     <<: *hardening
-    image: postgres:17
+    # Minor version and multi-architecture digest; Dependabot proposes the updates.
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
     environment:
       POSTGRES_DB: asthor
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run install.sh to generate .env}
@@ -29,6 +30,15 @@ services:
       - db-data:/var/lib/postgresql/data
     networks:
       - data
+    # Only what the entrypoint needs to own the data folder and drop to the postgres user.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
     mem_limit: 512m
     healthcheck:
       # Over TCP: the temporary server used during initialisation only listens on the Unix socket.
@@ -55,6 +65,9 @@ services:
       - app
     cap_drop:
       - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
     mem_limit: 768m
     healthcheck:
       <<: *java-healthcheck
@@ -80,6 +93,9 @@ services:
       - app
     cap_drop:
       - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
     mem_limit: 512m
     healthcheck:
       <<: *java-healthcheck

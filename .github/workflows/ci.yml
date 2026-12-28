@@ -132,7 +132,11 @@ jobs:
     if: ${{ !cancelled() }}
     uses: ./.github/workflows/image-scan.yml
     with:
-      upload-images: ${{ needs.release-check.outputs.publish == 'true' }}
+      # Also on a pull request to Master with a version, to test its installation.
+      upload-images: >-
+        ${{ needs.release-check.outputs.publish == 'true' ||
+        (github.event_name == 'pull_request' && github.base_ref == 'Master' &&
+        needs.release-check.outputs.version != '') }}
 
   # Stable name to require in branch protection.
   ci-ok:
@@ -152,14 +156,16 @@ jobs:
             [ "$result" = success ] || exit 1
           done
 
-  # The next two jobs publish. They run after ci-ok, so they are not in its
-  # 'needs': a failure there still turns the whole run red.
+  # The next two jobs run after ci-ok, so they are not in its 'needs': a failure
+  # there still turns the whole run red. The installation is also tested on pull
+  # requests to Master, before merging; only a push to Master publishes.
   install-test:
     name: install test
     needs: [release-check, ci-ok]
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/Master' &&
-      needs.release-check.outputs.publish == 'true'
+      needs.release-check.outputs.publish == 'true' ||
+      (github.event_name == 'pull_request' && github.base_ref == 'Master' &&
+      needs.release-check.outputs.version != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -169,9 +175,13 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: image-*
+          name: image-core-service
           path: ${{ runner.temp }}/images
-          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-api-gateway
+          path: ${{ runner.temp }}/images
 
       - name: Load the scanned images
         env:
@@ -207,26 +217,29 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: image-*
+          name: image-core-service
           path: ${{ runner.temp }}/images
-          merge-multiple: true
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-api-gateway
+          path: ${{ runner.temp }}/images
 
       - name: Load the scanned images
         run: bash .github/scripts/load-images.sh "$RUNNER_TEMP/images" "$VERSION"
 
-      - name: Prepare the release notes and files
-        run: |
-          bash .github/scripts/release-version.sh CHANGELOG.md "$RUNNER_TEMP/notes.md"
-          bash .github/scripts/release-assets.sh "$VERSION" deploy "$RUNNER_TEMP/assets"
+      - name: Prepare the release notes
+        run: bash .github/scripts/release-version.sh CHANGELOG.md "$RUNNER_TEMP/notes.md"
 
       - name: Log in to GHCR
         env:
           GH_TOKEN: ${{ github.token }}
         run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
 
+      # The release files are written here, with the digests returned by the registry.
       - name: Push the images and create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
           bash .github/scripts/publish-release.sh
-          "$VERSION" "$PRERELEASE" "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/assets"
+          "$VERSION" "$PRERELEASE" "$RUNNER_TEMP/notes.md" deploy "$RUNNER_TEMP/assets"

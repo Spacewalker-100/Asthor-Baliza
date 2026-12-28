@@ -26,6 +26,17 @@ updates:
       docker-minor-patch:
         update-types: [minor, patch]
 
+  # PostgreSQL in the installer. The other images of that file are our own.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    target-branch: Dev
+    schedule:
+      interval: weekly
+    ignore:
+      # A new major cannot open the existing data folder: it is a deliberate migration.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: Dev

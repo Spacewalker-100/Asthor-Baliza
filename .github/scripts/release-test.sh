@@ -16,6 +16,7 @@ cat > "$work/bin/gh" <<'GH'
 echo "gh $*" >> "$FAKE/calls"
 case "$*" in
   'release create '*) [ ! -e "$FAKE/create-fails" ] ;;
+  'release download '*) cp "$FAKE/release-compose" "${!#}/compose.yml" ;;
   *releases/tags/*)
     [ -e "$FAKE/api-down" ] && { echo 'gh: Server Error (HTTP 502)' >&2; exit 1; }
     tag=${2##*/}
@@ -33,11 +34,30 @@ cat > "$work/bin/docker" <<'DOCKER'
 #!/usr/bin/env bash
 echo "docker $*" >> "$FAKE/calls"
 case "$1" in
-  push) [ ! -e "$FAKE/push-fails" ] || [[ $2 != *api-gateway* ]] ;;
+  push)
+    [ ! -e "$FAKE/push-fails" ] || [[ $2 != *api-gateway* ]] || exit 1
+    digit=a; [[ $2 != *api-gateway* ]] || digit=b
+    sum=$(printf '%64s' '' | tr ' ' "$digit")
+    [ -e "$FAKE/no-digest" ] || echo "1.2.0: digest: sha256:$sum size: 9" ;;
+  pull) [ ! -e "$FAKE/pull-error" ] || { cat "$FAKE/pull-error" >&2; exit 1; } ;;
   image) echo '["sha256:aaa"]' ;;
 esac
 DOCKER
-chmod +x "$work/bin/gh" "$work/bin/docker"
+cat > "$work/bin/trivy" <<'TRIVY'
+#!/usr/bin/env bash
+echo "trivy $*" >> "$FAKE/calls"
+while [ $# -gt 1 ]; do
+  [ "$1" != --output ] || {
+    found=''
+    [ ! -e "$FAKE/findings" ] || found='{"VulnerabilityID":"CVE-1","Severity":"HIGH","PkgName":"p"}'
+    echo "{\"Results\":[{\"Vulnerabilities\":[$found]}]}" > "$2"
+    exit 0
+  }
+  [ "$1" != --exit-code ] || { [ ! -e "$FAKE/findings" ]; exit; }
+  shift
+done
+TRIVY
+chmod +x "$work/bin/gh" "$work/bin/docker" "$work/bin/trivy"
 export PATH="$work/bin:$PATH"
 
 reset() { rm -rf "$FAKE"; mkdir -p "$FAKE"; : > "$FAKE/calls"; }
@@ -110,11 +130,20 @@ check 'only Unreleased does not publish' 0 'publish=false' plan
 
 echo '# Publication'
 changelog "$valid"
-mkdir -p "$work/assets"
-publish() { bash "$scripts/publish-release.sh" "$1" "$2" "$work/notes" "$work/assets"; }
+mkdir -p "$work/deploy"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\nVERSION="@VERSION@"\necho "$VERSION"\n' > "$work/deploy/install.sh"
+cp "$scripts/../../deploy/compose.yml" "$work/deploy/compose.yml"
+publish() { bash "$scripts/publish-release.sh" "$1" "$2" "$work/notes" "$work/deploy" "$work/assets"; }
+zeros() { printf '%64s' '' | tr ' ' "$1"; }
 reset
 check 'stable' 0 'latest: true' publish 1.2.0 false
 called 'pushes latest' 'docker push .*api-gateway:latest'
+check 'core service pinned by its digest' 0 '' \
+  grep -q "core-service:1.2.0@sha256:$(zeros a)\$" "$work/assets/compose.yml"
+check 'gateway pinned by its digest' 0 '' \
+  grep -q "api-gateway:1.2.0@sha256:$(zeros b)\$" "$work/assets/compose.yml"
+check 'checksums cover the pinned file' 0 'compose.yml: OK' env -C "$work/assets" sha256sum -c SHA256SUMS
 check 'release is the last step' 0 'gh release create v1.2.0' tail -n 1 "$FAKE/calls"
 reset
 check 'prerelease' 0 'latest: false' publish 1.3.0-rc.1 true
@@ -129,7 +158,10 @@ not_called 'nothing pushed or created' 'docker|release create'
 reset; : > "$FAKE/push-fails"
 check 'interrupted push fails' 1 '' publish 1.2.0 false
 not_called 'no release without both images' 'release create'
-rm "$FAKE/push-fails"; : > "$FAKE/create-fails"
+reset; : > "$FAKE/no-digest"
+check 'push without a digest fails' 1 'returned no digest' publish 1.2.0 false
+not_called 'no release without digests' 'release create'
+reset; : > "$FAKE/create-fails"
 check 'failed release fails' 1 '' publish 1.2.0 false
 rm "$FAKE/create-fails"
 check 'retry completes' 0 'Published v1.2.0' publish 1.2.0 false
@@ -152,18 +184,53 @@ echo '["sha256:bbb"]' > "$work/images/api-gateway.layers"
 check 'rejects a different image' 1 'not the one that was scanned' \
   bash "$scripts/load-images.sh" "$work/images" 1.2.0
 
-mkdir -p "$work/deploy"
-# shellcheck disable=SC2016
-printf '#!/bin/sh\nVERSION="@VERSION@"\necho "$VERSION"\n' > "$work/deploy/install.sh"
-echo 'services: {}' > "$work/deploy/compose.yml"
-assets() { bash "$scripts/release-assets.sh" 1.2.0 "$work/deploy" "$work/out"; }
+assets() {
+  bash "$scripts/release-assets.sh" 1.2.0 "$work/deploy" "$work/out" "sha256:$(zeros c)" "${1:-sha256:$(zeros d)}"
+}
 check 'release files' 0 '' assets
 check 'version written' 0 '' grep -qx 'VERSION="1.2.0"' "$work/out/install.sh"
 check 'checksums match' 0 'install.sh: OK' env -C "$work/out" sha256sum -c SHA256SUMS
+check 'not a digest' 1 'Not an image digest' assets latest
+echo 'services: {}' > "$work/deploy/compose.yml"
+check 'compose.yml without our images' 1 'was not pinned' assets
 echo 'VERSION="@VERSION@"' >> "$work/deploy/install.sh"
 check 'two placeholders' 1 'exactly one line' assets
 rm "$work/deploy/compose.yml"
 check 'missing compose.yml' 1 'not found' assets
+
+echo '# Scans'
+release_compose() {
+  printf '    image: %s\n' 'postgres:17.1@sha256:abc' \
+    "ghcr.io/owner/asthor-baliza-core-service:$1" > "$FAKE/release-compose"
+}
+scan() { GITHUB_STEP_SUMMARY="$work/summary" GH_TOKEN=x GITHUB_ACTOR=a bash "$scripts/scan-release.sh" trivy; }
+reset
+check 'no releases: warns' 0 'no published release' scan
+not_called 'nothing scanned' '^trivy'
+reset; release_compose '1.0.0@sha256:abc'
+printf 'v1.0.0\nv1.10.0\nv2.0.0-rc.1\n' > "$FAKE/releases"
+check 'clean release' 0 '' scan
+called 'highest stable release' 'release download v1.10.0 '
+called 'scans by digest' 'trivy image .*core-service:1.0.0@sha256:abc'
+reset; printf 'v1.0.0-rc.2\nv1.0.0-rc.10\n' > "$FAKE/releases"
+# shellcheck disable=SC2016 # written literally, as deploy/compose.yml has it
+release_compose '${ASTHOR_VERSION:?x}'
+check 'only prereleases' 0 '' scan
+called 'highest prerelease' 'release download v1.0.0-rc.10 '
+called 'version filled in' 'core-service:1.0.0-rc.10$'
+: > "$FAKE/findings"
+check 'own image findings block' 1 'not blocking' scan
+echo 'error from registry: denied' > "$FAKE/pull-error"
+check 'no access: warns' 0 'NOT scanned' scan
+echo 'net/http: TLS handshake timeout' > "$FAKE/pull-error"
+check 'other download errors fail' 1 'Could not download' scan
+
+third() { GITHUB_STEP_SUMMARY="$work/summary" bash "$scripts/scan-third-party.sh" "$1" "$work/third.yml"; }
+printf '    image: postgres:17.1\n' > "$work/third.yml"
+reset; : > "$FAKE/findings"; : > "$work/summary"
+check 'third-party findings only warn' 0 '::warning' third trivy
+check 'findings in the summary' 0 'CVE-1' cat "$work/summary"
+check 'a scan that cannot run fails' 127 '' third "$work/no-trivy"
 
 echo
 [ "$failures" = 0 ] || { echo "$failures test(s) failed"; exit 1; }
