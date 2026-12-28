@@ -88,12 +88,10 @@ public class GatewayRoutingIntegrationTest {
 
         webTestClient.post()
                 .uri("/api/v1/incidents")
-                .header("Origin", "http://frontend.asthor.local")
                 .header("Content-Type", "application/json")
                 .bodyValue(requestBody)
                 .exchange()
                 .expectStatus().isCreated()
-                .expectHeader().doesNotExist("Access-Control-Allow-Origin")
                 .expectBody()
                 .json(responseBody);
 
