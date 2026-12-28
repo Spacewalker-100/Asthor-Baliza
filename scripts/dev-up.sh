@@ -9,6 +9,10 @@ network=asthor-local
 if ! docker network inspect "$network" >/dev/null 2>&1; then
   docker network create \
     -o com.docker.network.bridge.host_binding_ipv4=127.0.0.1 "$network" >/dev/null
+elif [[ $(docker network inspect -f '{{index .Options "com.docker.network.bridge.host_binding_ipv4"}}' "$network") != 127.0.0.1 ]]; then
+  echo "Error: network '$network' does not restrict published ports to 127.0.0.1." >&2
+  echo "Run 'sudo ./scripts/dev-down.sh', then 'sudo docker network rm $network', and retry." >&2
+  exit 1
 fi
 
 # Only the database, Auth, its gateway, Studio and the test mailbox are needed.
