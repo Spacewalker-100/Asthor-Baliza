@@ -73,7 +73,7 @@ public class GatewayRoutingIntegrationTest {
                 .header("Origin", "http://frontend.asthor.local")
                 .exchange()
                 .expectStatus().isOk()
-                .expectHeader().valueEquals("Access-Control-Allow-Origin", "*")
+                .expectHeader().doesNotExist("Access-Control-Allow-Origin")
                 .expectBody()
                 .json(mockResponseBody);
 
@@ -99,7 +99,7 @@ public class GatewayRoutingIntegrationTest {
                 .bodyValue(requestBody)
                 .exchange()
                 .expectStatus().isCreated()
-                .expectHeader().valueEquals("Access-Control-Allow-Origin", "*")
+                .expectHeader().doesNotExist("Access-Control-Allow-Origin")
                 .expectBody()
                 .json(responseBody);
 
