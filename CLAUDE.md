@@ -8,7 +8,7 @@ Cliente → `api-gateway` (:8080) → `core-service` (:8081) → Supabase (Postg
 - Las tablas viven en el esquema `asthor`, que **no** se expone en la Data API de Supabase ni recibe permisos para `anon` o `authenticated`.
 - **Flyway es el único dueño del esquema**: `core-service/src/main/resources/db/migration`. No crear migraciones en `supabase/migrations`.
 - JWT de Supabase validados en gateway y core por JWKS (fase 3). Hasta entonces la API no tiene login y solo escucha en `127.0.0.1`.
-- Java 21, Spring Boot 3.4, Spring Cloud Gateway, JPA, Lombok, JUnit 5. Frontend: por definir en la fase 3.
+- Java 21, Spring Boot 4.2, Spring Cloud Gateway 5, JPA, Lombok, JUnit 5. Frontend: por definir en la fase 3.
 
 ## Comandos
 - Pruebas: `sh ./mvnw -B test` dentro de `api-gateway` o `core-service` (se pueden correr en paralelo).

@@ -1,9 +1,15 @@
 # Plan técnico 001: Asthor Ops-Hub
 
 ## Stack y arquitectura
-Cliente → `api-gateway` (:8080) → `core-service` (:8081) → Supabase (PostgreSQL + Auth). Java 21, Spring Boot 3.4, JPA y Flyway. Las reglas de base están en `CLAUDE.md`.
+Cliente → `api-gateway` (:8080) → `core-service` (:8081) → Supabase (PostgreSQL + Auth). Java 21, Spring Boot 4.2.1, Spring Cloud 2026.0.1 (solo gateway), JPA y Flyway. Las reglas de base están en `CLAUDE.md`.
 
 En `core-service`: controller → service → repository. Las reglas de negocio van en el servicio; las transiciones válidas, en `IncidentStatus`. La API expone DTO, nunca entidades.
+
+### Consecuencias de Spring Boot 4 para la fase 2
+- **JSON:** Jackson 3. Las clases se importan desde `tools.jackson` (`JsonMapper`); las anotaciones siguen en `com.fasterxml.jackson.annotation`.
+- **Pruebas:** los starters están separados por tecnología (`spring-boot-starter-webmvc-test`, `spring-boot-starter-security-test`). `@WebMvcTest` está en `org.springframework.boot.webmvc.test.autoconfigure`.
+- **Gateway:** su configuración va bajo `spring.cloud.gateway.server.webflux`.
+- **`Location`:** el gateway ya no envía `Forwarded` ni `X-Forwarded-*` al core, salvo que se configure `trusted-proxies`. Una URL absoluta apuntaría a la dirección interna del core; por eso `POST /incidents` devuelve una ruta relativa, `/api/v1/incidents/{id}`.
 
 ## Modelo de datos (fase 2)
 Migración nueva `V2__...sql`; `V1` no se edita.
@@ -56,7 +62,7 @@ Prefijo `/api/v1`. JSON, fechas ISO 8601 en UTC.
 | `GET /assets/{id}` | | 200 | 404 |
 | `PUT /assets/{id}` | `AssetRequest` | 200 | 400, 404, 409 |
 | `POST /assets/{id}/decommission` | | 200 | 404, 409 |
-| `POST /incidents` | `IncidentRequest` | 201 + `Location` | 400, 404, 409 |
+| `POST /incidents` | `IncidentRequest` | 201 + `Location` relativa | 400, 404, 409 |
 | `GET /incidents?status&severity&assetId&assignee&page&size&sort` | | 200 página | 400 |
 | `GET /incidents/{id}` | | 200 | 404 |
 | `PUT /incidents/{id}/assignee` | `{"assignee": "..."}` | 200 | 400, 404, 409 |
@@ -104,7 +110,7 @@ Los errores que genera el propio gateway, por ejemplo con el core caído, se uni
 
 ## Pruebas
 - `mvnw test`: unitarias y `@WebMvcTest`, sin Docker. Las pueden ejecutar los agentes.
-- `mvnw verify`: agrega las de integración (`*IT`, plugin Failsafe) con Testcontainers. Requiere Docker.
+- `mvnw verify`: agrega las de integración (`*IT`, plugin Failsafe) con Testcontainers 2 (`testcontainers-postgresql`, `testcontainers-junit-jupiter`) y `spring-boot-testcontainers`, conectadas mediante `@ServiceConnection`. Requiere Docker.
 - H2 se elimina: `V2` y los tipos con zona horaria deben probarse en PostgreSQL real.
 - La imagen de prueba usa la misma versión mayor de PostgreSQL que Supabase: 17, según `major_version` en `supabase/config.jsonc`.
 
@@ -113,6 +119,7 @@ Los errores que genera el propio gateway, por ejemplo con el core caído, se uni
 ## Decisiones técnicas
 | Decisión | Motivo |
 |---|---|
+| Spring Boot 4.2.1 y Spring Cloud 2026.0.1, con Java 21 | La rama 3 terminó su soporte gratuito; la 4.2 lo tiene hasta el 31-12-2027 |
 | Rutas propias para baja, estado y responsable | Cada una tiene reglas distintas; un `PUT` general las mezclaría. Usan métodos que el gateway ya admite |
 | Fechas con zona horaria desde ahora | El SLA se mide en horas; cambiarlo con frontend y datos reales costaría más |
 | Guardar `resolved_at` y `closed_at` ya | No se podrían reconstruir después para medir el SLA |
@@ -128,7 +135,7 @@ Los errores que genera el propio gateway, por ejemplo con el core caído, se uni
 ## Riesgos
 | Riesgo | Mitigación |
 |---|---|
-| Sin login y con CORS `*`, un sitio web externo puede operar la API local desde el navegador | T12, al comienzo de la fase 2 |
+| Sin login, cualquier proceso del equipo puede operar la API local; volver a abrir CORS se lo permitiría también a sitios web externos | T12 ya quitó CORS `*` y las pruebas del gateway verifican que no se envíe `Access-Control-Allow-Origin`. La API sigue solo en `127.0.0.1` hasta la fase 3 |
 | Los agentes no pueden correr las pruebas de integración | D4; ninguna tarea se da por probada sin `verify` en verde |
 | Supabase local podría firmar los JWT con clave compartida, sin publicar una clave pública por JWKS | Primera tarea de la fase 3: verificarlo y configurar claves asimétricas |
 | El emisor del JWT puede diferir entre `127.0.0.1` y la red de Docker | Configurar por separado emisor y URL de JWKS |

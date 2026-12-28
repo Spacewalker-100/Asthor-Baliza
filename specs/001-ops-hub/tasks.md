@@ -6,14 +6,16 @@
 - D1 a D4 están en `spec.md`.
 
 ## Fase 0: base (en curso)
-- [ ] T01 — Variables de entorno, `.env.example` y `.gitignore` · Agente: devops · Depende de: — · HU: —
-- [ ] T02 — Esquema `asthor` con Flyway (`V1`) y `ddl-auto: validate` · Agente: backend-db · Depende de: T01 · HU: —
-- [ ] T03 — Supabase local, Compose y scripts `dev-up` / `dev-down` · Agente: devops · Depende de: T01 · HU: —
-- [ ] T04 — README acorde a Supabase · Agente: documentador · Depende de: T03 · HU: —
-- [ ] T05 — Probar el arranque: `sudo ./scripts/dev-up.sh` (lo ejecuta el usuario) y `/actuator/health` responde `UP` · Agente: qa · Depende de: T02, T03 · HU: —
-- [ ] T06 — Revisión de seguridad de la fase 0 · Agente: revisor-seguridad · Depende de: T05 · HU: —
+- [x] T01 — Variables de entorno, `.env.example` y `.gitignore` · Agente: devops · Depende de: — · HU: —
+- [x] T02 — Esquema `asthor` con Flyway (`V1`) y `ddl-auto: validate` · Agente: backend-db · Depende de: T01 · HU: —
+- [x] T03 — Supabase local, Compose y scripts `dev-up` / `dev-down` · Agente: devops · Depende de: T01 · HU: —
+- [x] T04 — README acorde a Supabase · Agente: documentador · Depende de: T03 · HU: —
+- [x] T05 — Probar el arranque: `sudo ./scripts/dev-up.sh` (lo ejecuta el usuario) y `/actuator/health` responde `UP` · Agente: qa · Depende de: T02, T03 · HU: —
+- [x] T06 — Revisión de seguridad de la fase 0 · Agente: revisor-seguridad · Depende de: T05 · HU: —
 
 ## Fase 1: integración continua (en curso)
+Hecho fuera de las tareas: migración a Spring Boot 4.2.1 y Spring Cloud 2026.0.1 (commit `f6160e0`).
+
 - [ ] T07 — GitHub Actions: pruebas de ambos servicios en paralelo, con caché de Maven · Agente: devops · Depende de: T02 · HU: —
 - [ ] T08 — Dependabot, búsqueda de secretos y Trivy · Agente: devops · Depende de: T07 · HU: —
 - [ ] T09 — Confirmar CI en verde tras el push del usuario y revisar permisos del workflow · Agente: revisor-seguridad · Depende de: T07, T08 · HU: —
@@ -22,8 +24,8 @@
 **Para comenzar:** fase 0 cerrada. D1 a D4 aprobadas. T12 va primero.
 
 ### Preparación
-- [ ] T10 — Testcontainers y Failsafe en lugar de H2; `contextLoads` pasa a `*IT` · Agente: backend-db · Depende de: T05 · HU: —
-- [ ] T11 — CI ejecuta `verify` en `core-service` · Agente: devops · Depende de: T07, T10 · HU: —
+- [ ] T10 — Testcontainers 2 (con `@ServiceConnection`) y Failsafe en lugar de H2; `contextLoads` pasa a `*IT` · Agente: backend-db · Depende de: T05 · HU: —
+- [ ] T11 — CI (ya ejecuta `verify`): comprobar que corren los `*IT` de `core-service` y subir también los reportes de Failsafe si fallan · Agente: devops · Depende de: T07, T10 · HU: —
 - [x] T12 — Quitar CORS `*` del gateway y ajustar las pruebas que hoy lo exigen (RNF-02) · Agente: backend-db · Depende de: — · HU: —
 - [ ] T13 — Migración `V2`, índices y entidades con `Instant` y `version` · Agente: backend-db · Depende de: T10 · HU: HU-02, HU-05, HU-06, HU-07
 - [ ] T14 — Errores `ProblemDetail` con `code`, con pruebas web · Agente: backend-db · Depende de: — · HU: HU-08
@@ -49,7 +51,7 @@ Se dividirán en tareas de medio día como máximo al iniciar cada fase.
 
 ### Fase 3: seguridad y frontend
 - [ ] T27 — Supabase Auth local: claves asimétricas, JWKS y registro público desactivado · Agente: devops · Depende de: T26 · HU: HU-09
-- [ ] T28 — Validación de JWT y roles en gateway y core · Agente: backend-db · Depende de: T27 · HU: HU-09
+- [ ] T28 — Validación de JWT y roles en gateway y core, con prueba de que `Authorization` no queda en los logs · Agente: backend-db · Depende de: T27 · HU: HU-09
 - [ ] T29 — Usuario propio de base de datos con permisos mínimos · Agente: backend-db · Depende de: T26 · HU: —
 - [ ] T30 — Auditoría y responsable vinculado al usuario de Supabase · Agente: backend-db · Depende de: T28 · HU: HU-06, HU-10
 - [ ] T31 — CORS del frontend, rate limiting y errores uniformes en el gateway · Agente: backend-db · Depende de: T28 · HU: HU-08, HU-09

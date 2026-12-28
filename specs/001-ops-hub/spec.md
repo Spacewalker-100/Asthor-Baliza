@@ -43,7 +43,7 @@ Aprobadas por el usuario el 27-12-2026.
 - Dado un activo con un incidente `OPEN` o `IN_PROGRESS`, cuando lo doy de baja, entonces recibo 409 `ASSET_HAS_ACTIVE_INCIDENTS` y su estado no cambia.
 
 ### HU-04 Crear un incidente
-- Dado título y severidad válidos, cuando creo el incidente, entonces recibo 201, encabezado `Location`, estado `OPEN` y `slaDueDate` nulo. Un `status` enviado por el cliente se ignora.
+- Dado título y severidad válidos, cuando creo el incidente, entonces recibo 201, encabezado `Location` con la ruta relativa `/api/v1/incidents/{id}`, estado `OPEN` y `slaDueDate` nulo. Un `status` enviado por el cliente se ignora.
 - Dado que falta el título o la severidad, entonces recibo 400 `VALIDATION_ERROR` con el campo.
 - Dado un `assetId` inexistente, entonces recibo 404 `ASSET_NOT_FOUND`; si está dado de baja, 409 `ASSET_DECOMMISSIONED`. El activo es opcional.
 
@@ -82,7 +82,7 @@ Se detallan al iniciar cada fase.
 
 ## Requisitos no funcionales
 - **RNF-01 Seguridad:** no exponer la API a Internet ni cargar datos reales hasta cerrar la fase 3. Consultas siempre parametrizadas. No registrar cuerpos de solicitudes en logs.
-- **RNF-02 CORS:** el gateway no acepta cualquier origen (`*`). Hoy lo hace y, sin login, una página web abierta en el mismo equipo podría leer y modificar los datos.
+- **RNF-02 CORS:** el gateway no acepta cualquier origen (`*`). Cumplido con T12; debe mantenerse, porque sin login una página web abierta en el mismo equipo podría leer y modificar los datos.
 - **RNF-03 Rendimiento:** todo listado está paginado, con máximo de 100 por página. Tiempo de respuesta y volumen esperado: [POR DEFINIR]; recomiendo medir en la fase 5 antes de fijar una meta.
 - **RNF-04 Fechas:** se guardan con zona horaria y la API responde en UTC (ISO 8601).
 - **RNF-05 Accesibilidad:** aplica desde el frontend. Nivel: [POR DEFINIR]; recomiendo WCAG 2.2 AA.
