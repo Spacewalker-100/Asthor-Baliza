@@ -2,16 +2,19 @@ spring:
   application:
     name: core-service
   datasource:
-    url: jdbc:postgresql://localhost:5432/asthor_db
-    username: postgres
-    password: admin
+    url: ${DB_URL:jdbc:postgresql://localhost:54322/postgres}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver
+  flyway:
+    default-schema: asthor
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: ${SHOW_SQL:false}
     properties:
       hibernate:
+        default_schema: asthor
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
