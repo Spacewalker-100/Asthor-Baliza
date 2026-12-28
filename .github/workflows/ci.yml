@@ -37,12 +37,36 @@ jobs:
         working-directory: ${{ matrix.module }}
         run: ./mvnw -B verify
 
+      # Maven can stay green without running any *IT. Keep before the uploads.
+      - name: Require integration tests to have run
+        if: matrix.module == 'core-service'
+        working-directory: ${{ matrix.module }}
+        run: |
+          reports=target/failsafe-reports
+          if ! compgen -G "$reports/TEST-*IT.xml" > /dev/null; then
+            echo "::error::No TEST-*IT.xml in $reports: integration tests did not run"
+            exit 1
+          fi
+          if grep -lE 'skipped="[1-9]|<skipped[ />]' "$reports"/TEST-*.xml; then
+            echo "::error::Skipped integration tests in the reports listed above"
+            exit 1
+          fi
+
       - name: Upload Surefire reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: surefire-${{ matrix.module }}
           path: ${{ matrix.module }}/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload Failsafe reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failsafe-${{ matrix.module }}
+          path: ${{ matrix.module }}/target/failsafe-reports/
           if-no-files-found: ignore
           retention-days: 7
 
