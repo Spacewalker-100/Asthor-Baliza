@@ -48,14 +48,14 @@ The diagram shows the development environment. An installation uses a plain Post
 
 > **Warning:** this is a preliminary version with **no login**. Anyone who can reach the API can read and change the data. It listens only on `127.0.0.1`. Do not expose it to a network, and use test data only.
 
-> **Not published yet:** version `0.1.0-rc.1` has no release so far, so the downloads below do not work until it is published.
+> **If a download answers `404`:** that version is not published yet. See the [releases](https://github.com/Spacewalker-100/Asthor-Baliza/releases).
 
 > **Private images:** while the packages in GitHub Container Registry are private, run `docker login ghcr.io` before installing (`sudo docker login ghcr.io` if you install with `sudo`). Use your GitHub user and, as password, a token with the `read:packages` scope.
 
 ### Requirements
 
 - Linux on `amd64`
-- Docker Engine with Docker Compose 2.20 or later
+- Docker Engine 28 or later with Docker Compose 2.20 or later
 - `bash`, `curl` and `sha256sum`
 
 Java, the Supabase CLI and the source code are not needed.
@@ -69,6 +69,8 @@ curl -fsSLO https://github.com/Spacewalker-100/Asthor-Baliza/releases/download/v
 curl -fsSLO https://github.com/Spacewalker-100/Asthor-Baliza/releases/download/v0.1.0-rc.1/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS && bash install.sh
 ```
+
+The checksums detect damaged or incomplete downloads. They do not protect against a replaced release, because they come from the same place.
 
 The installer downloads the images, starts the database and both services, and waits until they are ready. Then check the health:
 
@@ -98,7 +100,7 @@ It then installs in `/opt/asthor-baliza`, which only `root` can enter. For the c
 
 ### Where it is installed
 
-The installation folder is `~/asthor-baliza`, or `/opt/asthor-baliza` when run as `root`. It holds `compose.yml` and `.env`. The data is in the Docker volume `asthor-baliza_db-data`, not in that folder. To use another folder, set `ASTHOR_DIR` every time you run the installer. The installer stops if the folder holds other files, such as a clone of this repository.
+The installation folder is `~/asthor-baliza`, or `/opt/asthor-baliza` when run as `root`. It holds `compose.yml` and `.env`. The data is in the Docker volume `asthor-baliza_db-data`, not in that folder. To use another folder, set `ASTHOR_DIR` every time you run the installer. The installer stops if the folder holds other files, such as a clone of this repository. The folder must belong to the user who runs the installer, and only that user may write in it.
 
 **Keep a private backup of `.env`.** It holds the database password. If the data exists and `.env` is missing, the installer stops without changing anything.
 
@@ -405,9 +407,9 @@ With Podman installed, it runs the integration tests in rootless containers, wit
 
 ## ⚙️ Continuous Integration
 
-[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets, validates the changelog version and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly, and a [weekly scan](.github/workflows/security-weekly.yml) rebuilds and checks the images even without changes. GitHub CodeQL analyzes the code.
+[GitHub Actions](.github/workflows/ci.yml) runs on pull requests and on pushes to `Dev`, `QA` and `Master`. It builds and tests both services, scans the Git history for secrets, validates the changelog version and scans both Docker images for fixable critical and high vulnerabilities. [Dependabot](.github/dependabot.yml) checks dependencies weekly, and a [weekly scan](.github/workflows/security-weekly.yml) rebuilds and checks the images even without changes, and also checks those of the last published release. Findings in the official PostgreSQL image are reported without blocking. GitHub CodeQL analyzes the code.
 
-A push to `Master` with a new version in [CHANGELOG.md](CHANGELOG.md) also tests the installation with the scanned images. If everything passes, it publishes those images to GitHub Container Registry and creates a GitHub Release. Publishing does not deploy anything.
+A pull request to `Master` with a version in [CHANGELOG.md](CHANGELOG.md) also tests the installation with the scanned images. A push to `Master` with a new version repeats that test and, if everything passes, publishes those images to GitHub Container Registry and creates a GitHub Release that pins them by digest. Publishing does not deploy anything.
 
 ## 🩺 Troubleshooting
 
@@ -415,6 +417,8 @@ Installation:
 
 - **The installer says the port is busy:** run it with another `GATEWAY_PORT`.
 - **The installer says the folder already has files:** set `ASTHOR_DIR` to an empty or new folder.
+- **The installer asks for Docker Engine 28:** update Docker Engine. Older versions could expose ports published on `127.0.0.1` to the local network.
+- **The installer says other users can write in the folder:** run the `chmod` command shown in the message.
 - **The installer says Docker is not `amd64`:** the images are only published for `amd64`. Use another machine.
 - **The API answers `500` just after `docker compose start`:** wait a few seconds. The core service takes longer to start than the gateway.
 - **The installer says your user cannot use Docker:** run it with `sudo`.

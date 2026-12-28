@@ -48,14 +48,14 @@ El diagrama muestra el entorno de desarrollo. Una instalación usa un contenedor
 
 > **Advertencia:** esta es una versión preliminar **sin inicio de sesión**. Cualquiera que llegue a la API puede leer y modificar los datos. Solo escucha en `127.0.0.1`. No la expongas a la red y usa solo datos de prueba.
 
-> **Aún no está publicada:** la versión `0.1.0-rc.1` todavía no tiene Release, así que las descargas de abajo no funcionan hasta que se publique.
+> **Si una descarga responde `404`:** esa versión todavía no está publicada. Revisa las [versiones publicadas](https://github.com/Spacewalker-100/Asthor-Baliza/releases).
 
 > **Imágenes privadas:** mientras los paquetes de GitHub Container Registry sean privados, ejecuta `docker login ghcr.io` antes de instalar (`sudo docker login ghcr.io` si instalas con `sudo`). Usa tu usuario de GitHub y, como contraseña, un token con el permiso `read:packages`.
 
 ### Requisitos
 
 - Linux en `amd64`
-- Docker Engine con Docker Compose 2.20 o posterior
+- Docker Engine 28 o posterior con Docker Compose 2.20 o posterior
 - `bash`, `curl` y `sha256sum`
 
 No se necesita Java, la CLI de Supabase ni el código fuente.
@@ -69,6 +69,8 @@ curl -fsSLO https://github.com/Spacewalker-100/Asthor-Baliza/releases/download/v
 curl -fsSLO https://github.com/Spacewalker-100/Asthor-Baliza/releases/download/v0.1.0-rc.1/SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS && bash install.sh
 ```
+
+Las sumas detectan descargas dañadas o incompletas. No protegen contra una Release reemplazada, porque vienen del mismo lugar.
 
 El instalador descarga las imágenes, inicia la base de datos y los dos servicios, y espera a que estén listos. Después revisa el estado:
 
@@ -98,7 +100,7 @@ En ese caso se instala en `/opt/asthor-baliza`, donde solo puede entrar `root`. 
 
 ### Dónde queda instalado
 
-La carpeta de instalación es `~/asthor-baliza`, o `/opt/asthor-baliza` si se ejecuta como `root`. Contiene `compose.yml` y `.env`. Los datos están en el volumen de Docker `asthor-baliza_db-data`, no en esa carpeta. Para usar otra carpeta, define `ASTHOR_DIR` cada vez que ejecutes el instalador. El instalador se detiene si la carpeta tiene otros archivos, por ejemplo un clon de este repositorio.
+La carpeta de instalación es `~/asthor-baliza`, o `/opt/asthor-baliza` si se ejecuta como `root`. Contiene `compose.yml` y `.env`. Los datos están en el volumen de Docker `asthor-baliza_db-data`, no en esa carpeta. Para usar otra carpeta, define `ASTHOR_DIR` cada vez que ejecutes el instalador. El instalador se detiene si la carpeta tiene otros archivos, por ejemplo un clon de este repositorio. La carpeta debe pertenecer al usuario que ejecuta el instalador y solo él puede escribir en ella.
 
 **Guarda un respaldo privado de `.env`.** Contiene la clave de la base de datos. Si los datos existen y falta `.env`, el instalador se detiene sin cambiar nada.
 
@@ -405,9 +407,9 @@ Con Podman instalado, corre las pruebas de integración en contenedores sin priv
 
 ## ⚙️ Integración continua
 
-[GitHub Actions](.github/workflows/ci.yml) se ejecuta en los pull requests y en los push a `Dev`, `QA` y `Master`. Compila y prueba los dos servicios, busca secretos en el historial de Git, valida la versión del changelog y analiza las dos imágenes Docker en busca de vulnerabilidades críticas y altas con corrección disponible. [Dependabot](.github/dependabot.yml) revisa las dependencias cada semana, y un [análisis semanal](.github/workflows/security-weekly.yml) reconstruye y revisa las imágenes aunque no haya cambios. GitHub CodeQL analiza el código.
+[GitHub Actions](.github/workflows/ci.yml) se ejecuta en los pull requests y en los push a `Dev`, `QA` y `Master`. Compila y prueba los dos servicios, busca secretos en el historial de Git, valida la versión del changelog y analiza las dos imágenes Docker en busca de vulnerabilidades críticas y altas con corrección disponible. [Dependabot](.github/dependabot.yml) revisa las dependencias cada semana, y un [análisis semanal](.github/workflows/security-weekly.yml) reconstruye y revisa las imágenes aunque no haya cambios, y revisa también las de la última versión publicada. Los hallazgos de la imagen oficial de PostgreSQL se informan sin bloquear. GitHub CodeQL analiza el código.
 
-Un push a `Master` con una versión nueva en [CHANGELOG.md](CHANGELOG.md) además prueba la instalación con las imágenes analizadas. Si todo pasa, publica esas imágenes en GitHub Container Registry y crea una Release de GitHub. Publicar no despliega nada.
+Un pull request hacia `Master` con una versión en [CHANGELOG.md](CHANGELOG.md) además prueba la instalación con las imágenes analizadas. Un push a `Master` con una versión nueva repite esa prueba y, si todo pasa, publica esas imágenes en GitHub Container Registry y crea una Release de GitHub que las fija por su huella. Publicar no despliega nada.
 
 ## 🩺 Problemas frecuentes
 
@@ -415,6 +417,8 @@ Instalación:
 
 - **El instalador dice que el puerto está ocupado:** ejecútalo con otro `GATEWAY_PORT`.
 - **El instalador dice que la carpeta ya tiene archivos:** define `ASTHOR_DIR` con una carpeta vacía o nueva.
+- **El instalador pide Docker Engine 28:** actualiza Docker Engine. Las versiones anteriores podían exponer a la red local los puertos publicados en `127.0.0.1`.
+- **El instalador dice que otros usuarios pueden escribir en la carpeta:** ejecuta el comando `chmod` que muestra el mensaje.
 - **El instalador dice que Docker no es `amd64`:** las imágenes solo se publican para `amd64`. Usa otro equipo.
 - **La API responde `500` justo después de `docker compose start`:** espera unos segundos. El core tarda más que el gateway en iniciar.
 - **El instalador dice que tu usuario no puede usar Docker:** ejecútalo con `sudo`.

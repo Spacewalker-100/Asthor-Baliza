@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 First versioned release of Asthor Baliza: an API to track IT assets and incidents. There is no web interface, SLA calculation or email alerting yet.
 
-[Installation instructions](https://github.com/Spacewalker-100/Asthor-Baliza/blob/v0.1.0-rc.1/README.md#install) (Linux `amd64`, Docker Compose 2.20 or later). Entries under "Changed" are relative to earlier builds from source.
+[Installation instructions](https://github.com/Spacewalker-100/Asthor-Baliza/blob/v0.1.0-rc.1/README.md#install) (Linux `amd64`, Docker Engine 28 or later, Docker Compose 2.20 or later). Entries under "Changed" are relative to earlier builds from source.
 
 ### Added
 
@@ -52,4 +52,7 @@ First versioned release of Asthor Baliza: an API to track IT assets and incident
 - Request bodies are limited to 64 KB.
 - A write that waits more than 5 seconds for a lock fails with `409` instead of blocking the API.
 - Outside Docker, both services listen only on `127.0.0.1`.
-- Weekly vulnerability scan of the images.
+- Weekly vulnerability scan of the images, including those of the last published release.
+- The installer requires Docker Engine 28 or later: older versions could expose ports published on `127.0.0.1` to the local network.
+- Releases pin every image by digest.
+- The installation runs with reduced container capabilities, and both services use a read-only file system.

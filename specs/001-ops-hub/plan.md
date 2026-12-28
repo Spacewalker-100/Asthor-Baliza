@@ -152,7 +152,7 @@ Un trabajo nuevo en `ci.yml`, que depende de `ci-ok` y corre solo con un push a 
 | C. Etiqueta manual | La más conocida | Un paso manual extra, y puede apuntar a un commit sin CI en verde |
 
 ### Instalación
-Archivos nuevos en `deploy/`: `compose.yml` (imágenes publicadas y `postgres:17`, la misma con que se prueban las integraciones) e `install.sh`. El `docker-compose.yml` actual sigue siendo el de desarrollo.
+Archivos nuevos en `deploy/`: `compose.yml` (imágenes publicadas y PostgreSQL 17 con versión menor y huella fijas, que Dependabot actualiza) e `install.sh`. El `docker-compose.yml` actual sigue siendo el de desarrollo.
 
 - `install.sh` revisa los requisitos, genera la clave, escribe `.env` con permisos `600` y ejecuta `docker compose up -d --wait`.
 - Nombre de proyecto propio y puerto configurable, para convivir con el entorno de desarrollo. Usa `127.0.0.1` por defecto.
